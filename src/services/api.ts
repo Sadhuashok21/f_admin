@@ -48,10 +48,15 @@ async function getCsrfToken(): Promise<string | null> {
 /**
  * Generic fetch wrapper with timeout, JSON parsing, CSRF support, and error safety.
  */
-async function fetchWithFallback<T>(url: string, options?: RequestInit, fallbackData?: T): Promise<T> {
+async function fetchWithFallback<T>(
+  url: string,
+  options?: RequestInit & { timeoutMs?: number },
+  fallbackData?: T
+): Promise<T> {
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const timeoutMs = options?.timeoutMs ?? 15000;
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
     const token = typeof window !== 'undefined' ? (localStorage.getItem('as_access_token') || localStorage.getItem('access_token')) : null;
     const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
@@ -523,14 +528,267 @@ export const api = {
   },
 
   /**
-   * Transport Hub Trains API
+   * Transport Hub Trains, Stations, Accommodations & Stops Admin APIs
    */
   async getTransportHubRoutes() {
-    return fetchWithFallback<{ status: boolean; trains: any[] }>(
+    return fetchWithFallback<{
+      status: boolean;
+      stats?: {
+        trains_count: number;
+        stations_count: number;
+        accommodations_count: number;
+        stops_count: number;
+        operating_days_count: number;
+        train_accommodations_count?: number;
+      };
+      trains: any[];
+      stations?: any[];
+      accommodations?: any[];
+      stops?: any[];
+      operating_days?: any[];
+      train_accommodations?: any[];
+    }>(
       '/api/admin/transport_hub/',
-      { method: 'GET' },
-      { status: true, trains: [] }
+      { method: 'GET', timeoutMs: 30000 },
+      {
+        status: true,
+        stats: {
+          trains_count: 0,
+          stations_count: 0,
+          accommodations_count: 0,
+          stops_count: 0,
+          operating_days_count: 0,
+          train_accommodations_count: 0,
+        },
+        trains: [],
+        stations: [],
+        accommodations: [],
+        stops: [],
+        operating_days: [],
+        train_accommodations: [],
+      }
     );
+  },
+
+  async importTransportHubJson(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('as_access_token') || localStorage.getItem('access_token')
+        : null;
+    const baseUrl = import.meta.env.VITE_API_URL || '';
+    const res = await fetch(`${baseUrl}/api/admin/transport_hub/import-json/`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: formData,
+    });
+    const text = await res.text();
+    let data: any = {};
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      throw new Error(`Server error (HTTP ${res.status}): ${text.slice(0, 140)}`);
+    }
+    if (!res.ok || data?.status === false) {
+      throw new Error(data?.error || `HTTP ${res.status}`);
+    }
+    return data as {
+      status: boolean;
+      summary: {
+        trains_created: number;
+        trains_updated: number;
+        stations_created: number;
+        accommodations_created: number;
+        operating_days_created: number;
+        stops_created: number;
+        skipped: number;
+        errors: string[];
+      };
+    };
+  },
+
+  async createTransportStation(payload: { station_code: string; station_name: string }) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      '/api/admin/transport_hub/stations/',
+      { method: 'POST', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async deleteTransportStation(stationId: number) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      `/api/admin/transport_hub/stations/${stationId}/`,
+      { method: 'DELETE' },
+      { status: false }
+    );
+  },
+
+  async createTransportTrain(payload: {
+    train_no: number;
+    train_name: string;
+    from_station_code: string;
+    to_station_code: string;
+    train_type?: string;
+    total_distance_km?: string | number | null;
+    is_active?: boolean;
+    operating_days?: string[];
+    classes?: string[];
+  }) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      '/api/admin/transport_hub/trains/',
+      { method: 'POST', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async updateTransportTrain(
+    trainId: number,
+    payload: {
+      train_no?: number;
+      train_name?: string;
+      from_station_code?: string;
+      to_station_code?: string;
+      train_type?: string;
+      total_distance_km?: string | number | null;
+      is_active?: boolean;
+      operating_days?: string[];
+      classes?: string[];
+    }
+  ) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      `/api/admin/transport_hub/trains/${trainId}/`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async deleteTransportTrain(trainId: number) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      `/api/admin/transport_hub/trains/${trainId}/`,
+      { method: 'DELETE' },
+      { status: false }
+    );
+  },
+
+  async createTransportAccommodation(payload: {
+    class_code: string;
+    class_name: string;
+    is_ac: boolean;
+    is_seating: boolean;
+    description?: string;
+  }) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      '/api/admin/transport_hub/accommodations/',
+      { method: 'POST', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async deleteTransportAccommodation(accomId: number) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      `/api/admin/transport_hub/accommodations/${accomId}/`,
+      { method: 'DELETE' },
+      { status: false }
+    );
+  },
+
+  async createTransportStop(payload: {
+    train_id: number;
+    station_id: number;
+    stop_sequence: number;
+    is_stop: boolean;
+    is_destination: boolean;
+    arrival_time?: string;
+    departure_time?: string;
+    distance_from_source_km?: string;
+    day_count?: number;
+    via_station_note?: string;
+    to_table_no?: string;
+    table_page_no?: string;
+  }) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      '/api/admin/transport_hub/stops/',
+      { method: 'POST', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async deleteTransportStop(stopId: number) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      `/api/admin/transport_hub/stops/${stopId}/`,
+      { method: 'DELETE' },
+      { status: false }
+    );
+  },
+
+  async createTransportOperatingDay(payload: { train_id: number; day: string }) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      '/api/admin/transport_hub/operating-days/',
+      { method: 'POST', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async deleteTransportOperatingDay(dayId: number) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      `/api/admin/transport_hub/operating-days/${dayId}/`,
+      { method: 'DELETE' },
+      { status: false }
+    );
+  },
+
+  async createTransportTrainAccommodation(payload: { train_id: number; accommodation_id: number }) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      '/api/admin/transport_hub/train-accommodations/',
+      { method: 'POST', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async deleteTransportTrainAccommodation(taId: number) {
+    return fetchWithFallback<{ status: boolean; error?: string }>(
+      `/api/admin/transport_hub/train-accommodations/${taId}/`,
+      { method: 'DELETE' },
+      { status: false }
+    );
+  },
+
+  async downloadTransportHubExport(
+    table: 'all' | 'trains' | 'stations' | 'operating_days' | 'accommodations' | 'train_accommodations' | 'stops',
+    format: 'json' | 'csv'
+  ) {
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('as_access_token') || localStorage.getItem('access_token')
+        : null;
+    const baseUrl = import.meta.env.VITE_API_URL || '';
+    const res = await fetch(
+      `${baseUrl}/api/admin/transport_hub/export/?export_format=${format}&table=${table}`,
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      }
+    );
+    if (!res.ok) {
+      throw new Error(`Export failed (HTTP ${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `transporthub-${table}.${format}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   },
 
   /**
@@ -885,7 +1143,9 @@ export const api = {
         code_language: v.code_language || 'python',
         status: (v.status || 'active') as 'active' | 'inactive',
         created_at: v.created_at ? v.created_at.split('T')[0] : '2026-10-01',
-        comments_count: v.comments_count || (Array.isArray(v.comments) ? v.comments.length : 0)
+        comments_count: v.comments_count || (Array.isArray(v.comments) ? v.comments.length : 0),
+        views: Number(v.views ?? 0),
+        likes: Number(v.like ?? v.likes ?? 0)
       }));
     }
     return [];

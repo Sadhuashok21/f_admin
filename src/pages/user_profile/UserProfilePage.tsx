@@ -25,7 +25,6 @@ export const UserProfilePage: React.FC = () => {
   const [profileSuccessMsg, setProfileSuccessMsg] = useState('');
 
   // Update Password Form State
-  const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordError, setPasswordError] = useState('');
@@ -81,7 +80,6 @@ export const UserProfilePage: React.FC = () => {
 
     // Success simulation
     setPasswordSuccessMsg('Password has been updated successfully!');
-    setOldPassword('');
     setNewPassword('');
     setConfirmPassword('');
     setTimeout(() => setPasswordSuccessMsg(''), 4000);
@@ -279,20 +277,6 @@ export const UserProfilePage: React.FC = () => {
         )}
 
         <form onSubmit={handlePasswordSubmit}>
-          <div style={{ marginBottom: '1.25rem' }}>
-            <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.9rem' }}>
-              Old Password *
-            </label>
-            <input
-              type="password"
-              placeholder="Enter current password"
-              value={oldPassword}
-              onChange={e => setOldPassword(e.target.value)}
-              required
-              style={{ width: '100%' }}
-            />
-          </div>
-
           <div className="form-row-2col" style={{ marginBottom: '1.25rem' }}>
             <div>
               <label style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600, fontSize: '0.9rem' }}>

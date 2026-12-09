@@ -11,7 +11,9 @@ import {
   Video as VideoIcon,
   CheckCircle,
   AlertCircle,
-  Clock
+  Clock,
+  Eye,
+  Heart
 } from 'lucide-react';
 import { Video, Course, VideoComment, VideoChapter } from '../../types';
 import { Modal } from '../../components/common/Modal';
@@ -432,9 +434,9 @@ export const SkiltrixVideosPage: React.FC = () => {
             <thead>
               <tr>
                 <th>Video Title</th>
-                <th>Video ID</th>
                 <th>Assigned Course</th>
                 <th>Description</th>
+                <th style={{ textAlign: 'center' }}>Views &amp; Likes</th>
                 <th style={{ textAlign: 'center' }}>Comments</th>
                 <th>Uploaded At</th>
                 <th style={{ textAlign: 'center' }}>Status</th>
@@ -467,12 +469,15 @@ export const SkiltrixVideosPage: React.FC = () => {
                         <div
                           style={{
                             position: 'relative',
-                            width: '76px',
-                            height: '46px',
-                            borderRadius: '6px',
+                            width: '88px',
+                            height: '52px',
+                            borderRadius: '8px',
                             overflow: 'hidden',
                             cursor: 'pointer',
-                            background: '#1e293b'
+                            background: '#0f172a',
+                            border: '1px solid rgba(148, 163, 184, 0.2)',
+                            flexShrink: 0,
+                            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.25)'
                           }}
                           onClick={() => setPlayingVideo(video)}
                           title="Click to play video"
@@ -489,7 +494,7 @@ export const SkiltrixVideosPage: React.FC = () => {
                             style={{
                               position: 'absolute',
                               inset: 0,
-                              background: 'rgba(0,0,0,0.35)',
+                              background: 'linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.48) 100%)',
                               display: 'flex',
                               alignItems: 'center',
                               justifyContent: 'center',
@@ -497,35 +502,96 @@ export const SkiltrixVideosPage: React.FC = () => {
                               transition: 'opacity 0.2s'
                             }}
                           >
-                            <PlayCircle size={20} />
+                            <PlayCircle size={22} />
                           </div>
                         </div>
-                        <div>
+                        <div style={{ minWidth: 0 }}>
                           <div
-                            style={{ fontWeight: 600, color: 'var(--text-main)', cursor: 'pointer' }}
+                            style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--text-main)', cursor: 'pointer', marginBottom: '3px' }}
                             onClick={() => setPlayingVideo(video)}
                             title="Click to preview video"
                           >
                             {video.title}
                           </div>
                           {video.video_url && (
-                            <span style={{ fontSize: '0.72rem', color: 'var(--primary)' }}>
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '1px 7px',
+                                borderRadius: '999px',
+                                fontSize: '0.7rem',
+                                fontWeight: 600,
+                                background: 'rgba(59, 130, 246, 0.14)',
+                                color: '#60a5fa',
+                                border: '1px solid rgba(59, 130, 246, 0.25)'
+                              }}
+                            >
                               CDN Linked
                             </span>
                           )}
                         </div>
                       </div>
                     </td>
-                    <td style={{ fontFamily: 'monospace', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                      {video.video_id}
-                    </td>
                     <td>
-                      <span style={{ color: 'var(--primary)', fontWeight: 500, fontSize: '0.86rem' }}>
+                      <span
+                        style={{
+                          display: 'inline-block',
+                          padding: '4px 10px',
+                          borderRadius: '8px',
+                          background: 'rgba(99, 102, 241, 0.12)',
+                          color: '#818cf8',
+                          fontWeight: 600,
+                          fontSize: '0.8rem',
+                          border: '1px solid rgba(99, 102, 241, 0.22)'
+                        }}
+                      >
                         {video.course_name || video.course_id}
                       </span>
                     </td>
-                    <td style={{ maxWidth: '240px', color: 'var(--text-muted)', fontSize: '0.86rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {video.description}
+                    <td style={{ maxWidth: '240px', color: 'var(--text-muted)', fontSize: '0.84rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {video.description || '—'}
+                    </td>
+                    <td style={{ textAlign: 'center' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <span
+                          title="Total Views"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '4px 10px',
+                            borderRadius: '999px',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            background: 'rgba(14, 165, 233, 0.12)',
+                            color: '#38bdf8',
+                            border: '1px solid rgba(14, 165, 233, 0.25)'
+                          }}
+                        >
+                          <Eye size={13} />
+                          <span>{(video.views ?? 0).toLocaleString()}</span>
+                        </span>
+                        <span
+                          title="Total Likes"
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '4px 10px',
+                            borderRadius: '999px',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            background: 'rgba(244, 63, 94, 0.12)',
+                            color: '#fb7185',
+                            border: '1px solid rgba(244, 63, 94, 0.25)'
+                          }}
+                        >
+                          <Heart size={13} />
+                          <span>{(video.likes ?? 0).toLocaleString()}</span>
+                        </span>
+                      </div>
                     </td>
                     <td style={{ textAlign: 'center' }}>
                       <button

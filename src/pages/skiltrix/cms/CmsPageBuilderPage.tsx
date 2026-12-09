@@ -1,5 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import Editor, { loader } from '@monaco-editor/react';
+import * as monaco from 'monaco-editor';
+
+loader.config({ monaco });
 import {
   Save,
   Send,
@@ -104,8 +108,9 @@ export const CmsPageBuilderPage: React.FC = () => {
   // Device mode for Preview
   const [deviceMode, setDeviceMode] = useState<'desktop' | 'tablet' | 'mobile'>('desktop');
 
-  // CKEditor reference
+  // CKEditor & Monaco references
   const editorRef = useRef<any>(null);
+  const monacoEditorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
   const slugManuallyEditedRef = useRef(false);
 
   const toSlug = (val: string) =>
@@ -318,9 +323,18 @@ export const CmsPageBuilderPage: React.FC = () => {
     }
   };
 
-  // Quick HTML Tag Inserter for Code Mode
+  // Quick HTML Tag Inserter for Code Mode (inserts at Monaco cursor if active)
   const insertTagInCode = (tag: string) => {
     const snippet = `<${tag}></${tag}>`;
+    const mEditor = monacoEditorRef.current;
+    if (mEditor) {
+      const sel = mEditor.getSelection();
+      if (sel) {
+        mEditor.executeEdits('insert-tag', [{ range: sel, text: snippet, forceMoveMarkers: true }]);
+        mEditor.focus();
+        return;
+      }
+    }
     setContentHtml((prev) => `${prev}\n${snippet}`);
   };
 
@@ -546,7 +560,14 @@ export const CmsPageBuilderPage: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 auto', minWidth: '320px' }}>
           <button
             type="button"
-            onClick={() => navigate('/skiltrix/cms/pages')}
+            onClick={() => {
+              const targetCourseId = selectedCourseId || page?.course_id || initialCourseId;
+              navigate(
+                targetCourseId
+                  ? `/skiltrix/cms/pages?course_id=${encodeURIComponent(targetCourseId)}`
+                  : '/skiltrix/cms/pages'
+              );
+            }}
             style={{
               background: 'transparent',
               border: 'none',
@@ -557,7 +578,7 @@ export const CmsPageBuilderPage: React.FC = () => {
               padding: '6px',
               borderRadius: '6px'
             }}
-            title="Back to All Pages"
+            title={selectedCourseId || page?.course_id ? 'Back to Course Pages' : 'Back to All Pages'}
           >
             <ArrowLeft size={18} />
           </button>
@@ -664,6 +685,53 @@ export const CmsPageBuilderPage: React.FC = () => {
             <Code2 size={14} color="#38bdf8" />
             <span>+ Code</span>
           </button>
+
+          {/* Insert Plain Paragraph Line Button (Normal Mode) */}
+          {editorMode === 'normal' && (
+            <button
+              type="button"
+              onClick={() => {
+                const ed = editorRef.current;
+                if (!ed) return;
+                ed.model.change((writer: any) => {
+                  const root = ed.model.document.getRoot();
+                  const pos = ed.model.document.selection.getFirstPosition();
+                  let topBlock: any = pos?.parent;
+                  while (topBlock && topBlock.parent && topBlock.parent !== root) {
+                    topBlock = topBlock.parent;
+                  }
+                  const newPara = writer.createElement('paragraph');
+                  if (topBlock && topBlock.parent === root) {
+                    writer.insert(newPara, writer.createPositionAfter(topBlock));
+                  } else {
+                    writer.insert(newPara, writer.createPositionAt(root, 'end'));
+                  }
+                  for (const attr of Array.from(ed.model.document.selection.getAttributeKeys())) {
+                    writer.removeSelectionAttribute(attr);
+                  }
+                  writer.setSelection(newPara, 0);
+                });
+                ed.editing.view.focus();
+              }}
+              title="Insert a normal plain text line below current block (Shortcut: Ctrl+Enter)"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '7px 11px',
+                borderRadius: '8px',
+                background: 'rgba(16, 185, 129, 0.12)',
+                color: '#34d399',
+                border: '1px solid rgba(16, 185, 129, 0.35)',
+                cursor: 'pointer',
+                fontWeight: 600,
+                fontSize: '12px'
+              }}
+            >
+              <FileText size={14} />
+              <span>+ Plain Line</span>
+            </button>
+          )}
 
           {/* Educational Block Inserter Dropdown */}
           <div style={{ position: 'relative' }}>
@@ -962,7 +1030,7 @@ export const CmsPageBuilderPage: React.FC = () => {
                     <FileCode size={16} color="#38bdf8" />
                     <span style={{ fontWeight: 700, color: '#f8fafc' }}>HTML Source Editor</span>
                     <span style={{ color: '#64748b', fontSize: '11px' }}>
-                      (Direct raw HTML editing with dynamic sync to Normal Compose)
+                      (VS Code Editor — Alt+Shift+D / Ctrl+D: Multi-cursor • Ctrl+Space: Suggestions • F1: Commands)
                     </span>
                   </div>
 
@@ -1028,13 +1096,92 @@ export const CmsPageBuilderPage: React.FC = () => {
                   </div>
                 </div>
 
-                <textarea
-                  className="blogger-code-editor-textarea"
-                  value={contentHtml}
-                  onChange={(e) => setContentHtml(e.target.value)}
-                  placeholder="<!-- Write or paste raw HTML code here... -->"
-                  spellCheck={false}
-                />
+                <div
+                  style={{ flex: 1, minHeight: '520px', width: '100%' }}
+                  onKeyDownCapture={(e) => {
+                    const key = (e.code || '').toLowerCase();
+                    const isCtrlD = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (key === 'keyd' || e.key.toLowerCase() === 'd');
+                    const isAltShiftD = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && (key === 'keyd' || e.key.toLowerCase() === 'd');
+                    if (isCtrlD || isAltShiftD) {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      monacoEditorRef.current?.focus();
+                      monacoEditorRef.current?.trigger('keyboard', 'editor.action.addSelectionToNextFindMatch', null);
+                      return;
+                    }
+                    if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'ArrowDown') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      monacoEditorRef.current?.trigger('keyboard', 'editor.action.insertCursorBelow', null);
+                      return;
+                    }
+                    if ((e.ctrlKey || e.metaKey) && e.altKey && e.code === 'ArrowUp') {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      monacoEditorRef.current?.trigger('keyboard', 'editor.action.insertCursorAbove', null);
+                    }
+                  }}
+                >
+                  <Editor
+                    height="100%"
+                    defaultLanguage="html"
+                    language="html"
+                    theme={canvasTheme === 'dark' ? 'vs-dark' : 'light'}
+                    value={contentHtml}
+                    onChange={(val) => setContentHtml(val ?? '')}
+                    onMount={(editorInstance, monacoApi) => {
+                      monacoEditorRef.current = editorInstance;
+                      editorInstance.addCommand(
+                        monacoApi.KeyMod.Alt | monacoApi.KeyMod.Shift | monacoApi.KeyCode.KeyD,
+                        () => {
+                          editorInstance.trigger('keyboard', 'editor.action.addSelectionToNextFindMatch', null);
+                        }
+                      );
+                      editorInstance.addCommand(
+                        monacoApi.KeyMod.CtrlCmd | monacoApi.KeyCode.KeyD,
+                        () => {
+                          editorInstance.trigger('keyboard', 'editor.action.addSelectionToNextFindMatch', null);
+                        }
+                      );
+                      editorInstance.addCommand(
+                        monacoApi.KeyMod.CtrlCmd | monacoApi.KeyMod.Alt | monacoApi.KeyCode.DownArrow,
+                        () => {
+                          editorInstance.trigger('keyboard', 'editor.action.insertCursorBelow', null);
+                        }
+                      );
+                      editorInstance.addCommand(
+                        monacoApi.KeyMod.CtrlCmd | monacoApi.KeyMod.Alt | monacoApi.KeyCode.UpArrow,
+                        () => {
+                          editorInstance.trigger('keyboard', 'editor.action.insertCursorAbove', null);
+                        }
+                      );
+                    }}
+                    options={{
+                      fontFamily: "'Aptos Mono', 'Aptos', 'Fira Code', 'JetBrains Mono', Consolas, monospace",
+                      fontSize: 14,
+                      lineHeight: 22,
+                      tabSize: 2,
+                      wordWrap: 'on',
+                      minimap: { enabled: true },
+                      automaticLayout: true,
+                      multiCursorModifier: 'alt',
+                      find: {
+                        seedSearchStringFromSelection: 'always',
+                        autoFindInSelection: 'never',
+                      },
+                      quickSuggestions: { other: true, comments: true, strings: true },
+                      suggestOnTriggerCharacters: true,
+                      acceptSuggestionOnEnter: 'on',
+                      autoClosingBrackets: 'always',
+                      autoClosingQuotes: 'always',
+                      autoClosingDelete: 'always',
+                      formatOnPaste: true,
+                      smoothScrolling: true,
+                      cursorSmoothCaretAnimation: 'on',
+                      scrollBeyondLastLine: false,
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </div>

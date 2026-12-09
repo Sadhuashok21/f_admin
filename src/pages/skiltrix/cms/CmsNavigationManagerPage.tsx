@@ -14,7 +14,8 @@ import {
   RefreshCw,
   CornerDownRight,
   ChevronRight,
-  ChevronDown
+  ChevronDown,
+  GripVertical
 } from 'lucide-react';
 import { cmsApi } from '../../../services/cmsApi';
 import { CmsCourse, CmsNavNode } from '../../../types/cms';
@@ -40,6 +41,8 @@ export const CmsNavigationManagerPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
   // Fetch all courses
   useEffect(() => {
@@ -126,6 +129,25 @@ export const CmsNavigationManagerPage: React.FC = () => {
       current.parent_id = null;
     }
     setNodes(newNodes);
+  };
+
+  const handleDropNode = (targetIdx: number) => {
+    if (dragIndex === null || dragIndex === targetIdx) {
+      setDragIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+    const updated = [...nodes];
+    const [moved] = updated.splice(dragIndex, 1);
+    updated.splice(targetIdx, 0, moved);
+
+    // Ensure first item is always top-level
+    if (updated[0] && updated[0].level > 0) {
+      updated[0] = { ...updated[0], level: 0, parent_id: null };
+    }
+    setNodes(updated);
+    setDragIndex(null);
+    setDragOverIndex(null);
   };
 
   const handleSaveOrder = async () => {
@@ -306,20 +328,45 @@ export const CmsNavigationManagerPage: React.FC = () => {
           {nodes.map((node, idx) => (
             <div
               key={node.page_id}
+              draggable
+              onDragStart={(e) => {
+                setDragIndex(idx);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', node.page_id);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (dragOverIndex !== idx) setDragOverIndex(idx);
+              }}
+              onDragLeave={() => {
+                if (dragOverIndex === idx) setDragOverIndex(null);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleDropNode(idx);
+              }}
+              onDragEnd={() => {
+                setDragIndex(null);
+                setDragOverIndex(null);
+              }}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 padding: '0.75rem 1rem',
-                backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                backgroundColor: dragOverIndex === idx ? 'rgba(26, 86, 219, 0.14)' : 'rgba(15, 23, 42, 0.6)',
                 borderRadius: '8px',
-                border: '1px solid var(--border-color, #334155)',
+                border: dragOverIndex === idx ? '2px dashed var(--primary, #1a56db)' : '1px solid var(--border-color, #334155)',
                 marginLeft: `${node.level * 28}px`,
-                transition: 'margin 0.15s ease'
+                opacity: dragIndex === idx ? 0.45 : 1,
+                cursor: 'grab',
+                transition: 'margin 0.15s ease, background-color 0.15s ease, opacity 0.15s ease'
               }}
             >
               {/* Left Title & Hierarchy indicator */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <GripVertical size={16} color="#64748b" style={{ flexShrink: 0, cursor: 'grab' }} />
                 {node.level > 0 && <CornerDownRight size={16} color="#818cf8" />}
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>

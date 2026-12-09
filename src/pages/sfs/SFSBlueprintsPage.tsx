@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, Edit2, Trash2, ExternalLink, Filter, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, Edit2, Trash2, ExternalLink, Filter, Search, ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { Blueprint } from '../../types';
 import { api } from '../../services/api';
@@ -23,6 +23,8 @@ export const SFSBlueprintsPage: React.FC<SFSBlueprintsPageProps> = ({
   const [statusFilter, setStatusFilter] = useState('all');
   const [isLive, setIsLive] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [positionDrafts, setPositionDrafts] = useState<Record<string, number>>({});
+  const [savingPositionId, setSavingPositionId] = useState<string | null>(null);
 
   const fetchBlueprints = async (page = currentPage) => {
     setLoading(true);
@@ -35,6 +37,11 @@ export const SFSBlueprintsPage: React.FC<SFSBlueprintsPageProps> = ({
         limit: itemsPerPage,
       });
       setBlueprints(res.blueprints);
+      const nextDrafts: Record<string, number> = {};
+      for (const item of res.blueprints) {
+        nextDrafts[item.bp_id] = item.position ?? 0;
+      }
+      setPositionDrafts(nextDrafts);
       setTotalCount(res.total);
       setIsLive(true);
     } catch {
@@ -74,6 +81,19 @@ export const SFSBlueprintsPage: React.FC<SFSBlueprintsPageProps> = ({
     await api.updateBlueprint(bpId, { status: newStatus as any });
   };
 
+  const handleSavePosition = async (bpId: string) => {
+    const nextPos = Math.max(0, Number(positionDrafts[bpId] ?? 0) || 0);
+    setSavingPositionId(bpId);
+    try {
+      await api.updateBlueprint(bpId, { position: nextPos });
+      await fetchBlueprints(currentPage);
+    } finally {
+      setSavingPositionId(null);
+    }
+  };
+
+  const positionedCount = blueprints.filter(b => (b.position ?? 0) > 0).length;
+
   return (
     <div>
       <div className="page-header">
@@ -97,7 +117,7 @@ export const SFSBlueprintsPage: React.FC<SFSBlueprintsPageProps> = ({
             </span>
           </div>
           <p className="page-subtitle">
-            Manage {filterType === 'planet' ? 'custom planet packs & celestial bodies' : 'rocket designs & launch crafts'} ({blueprints.length} loaded)
+            Manage {filterType === 'planet' ? 'custom planet packs & celestial bodies' : filterType === 'mod' ? 'mods & addons' : 'rocket designs & launch crafts'} ({totalCount} total, {positionedCount} positioned on page)
           </p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -152,6 +172,7 @@ export const SFSBlueprintsPage: React.FC<SFSBlueprintsPageProps> = ({
           <table className="custom-table">
             <thead>
               <tr>
+                <th style={{ textAlign: 'center', width: '120px' }}>Position</th>
                 <th>Photo & Craft</th>
                 {filterType === 'blueprint' && <th>Categories</th>}
                 <th style={{ textAlign: 'center' }}>Downloads</th>
@@ -164,19 +185,66 @@ export const SFSBlueprintsPage: React.FC<SFSBlueprintsPageProps> = ({
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={filterType === 'blueprint' ? 7 : 6} style={{ textAlign: 'center', padding: '3rem' }}>
+                  <td colSpan={filterType === 'blueprint' ? 8 : 7} style={{ textAlign: 'center', padding: '3rem' }}>
                     <LoadingSpinner message={`Retrieving ${pageTitle.toLowerCase()} from database...`} />
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={filterType === 'blueprint' ? 7 : 6} style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>
+                  <td colSpan={filterType === 'blueprint' ? 8 : 7} style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>
                     No {filterType === 'planet' ? 'planets' : filterType === 'mod' ? 'mods' : 'blueprints'} found in database.
                   </td>
                 </tr>
               ) : (
-                filtered.map(bp => (
+                filtered.map(bp => {
+                  const savedPos = bp.position ?? 0;
+                  const draftPos = positionDrafts[bp.bp_id] ?? savedPos;
+                  const isDirty = draftPos !== savedPos;
+                  return (
                   <tr key={bp.bp_id}>
+                    <td style={{ textAlign: 'center' }}>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <input
+                          type="number"
+                          min={0}
+                          className="form-input"
+                          aria-label={`Position for ${bp.name}`}
+                          value={draftPos}
+                          onChange={e =>
+                            setPositionDrafts(prev => ({
+                              ...prev,
+                              [bp.bp_id]: Math.max(0, Number(e.target.value) || 0),
+                            }))
+                          }
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleSavePosition(bp.bp_id);
+                            }
+                          }}
+                          style={{
+                            width: '64px',
+                            padding: '4px 6px',
+                            textAlign: 'center',
+                            fontWeight: 700,
+                            fontSize: '0.85rem',
+                            borderColor: savedPos > 0 ? 'var(--primary)' : undefined,
+                          }}
+                        />
+                        {isDirty && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            disabled={savingPositionId === bp.bp_id}
+                            onClick={() => handleSavePosition(bp.bp_id)}
+                            title="Save position and reorder"
+                            style={{ padding: '4px 6px' }}
+                          >
+                            <Check size={14} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                     <td>
                       <div className="bp_image" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <img
@@ -252,7 +320,8 @@ export const SFSBlueprintsPage: React.FC<SFSBlueprintsPageProps> = ({
                       </div>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

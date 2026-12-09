@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Building2, Upload, RefreshCw, Loader2 } from 'lucide-react';
+import { Plus, Trash2, Building2, Upload, RefreshCw, Loader2, Search, Copy, Check } from 'lucide-react';
 import { api } from '../../services/api';
 import { Company } from '../../types';
 import { Modal } from '../../components/common/Modal';
@@ -8,6 +8,9 @@ export const SkiltrixCompaniesPage: React.FC = () => {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Form states
   const [name, setName] = useState('');
@@ -81,6 +84,22 @@ export const SkiltrixCompaniesPage: React.FC = () => {
     }
   };
 
+  const filteredCompanies = companies.filter((c) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (c.name || '').toLowerCase().includes(q) ||
+      (c.company_id || '').toLowerCase().includes(q) ||
+      (c.description || '').toLowerCase().includes(q)
+    );
+  });
+
+  const handleCopyId = (id: string) => {
+    navigator.clipboard?.writeText(id);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 1500);
+  };
+
   return (
     <div>
       <div className="page-header">
@@ -101,6 +120,27 @@ export const SkiltrixCompaniesPage: React.FC = () => {
       </div>
 
       <div className="card">
+        <div className="card-header" style={{ marginBottom: '1rem' }}>
+          <div style={{ position: 'relative', width: '100%', maxWidth: '360px' }}>
+            <input
+              type="text"
+              className="form-input"
+              placeholder="Search companies by name, ID, or description..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              style={{ paddingLeft: '36px' }}
+            />
+            <Search
+              size={15}
+              color="var(--text-muted)"
+              style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }}
+            />
+          </div>
+          <div style={{ fontSize: '0.84rem', color: 'var(--text-muted)' }}>
+            Showing {filteredCompanies.length} of {companies.length} companies
+          </div>
+        </div>
+
         <div className="table-responsive">
           {loading ? (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
@@ -111,67 +151,176 @@ export const SkiltrixCompaniesPage: React.FC = () => {
             <table className="custom-table">
               <thead>
                 <tr>
-                  <th>Company Name</th>
-                  <th>Company ID</th>
-                  <th>Description</th>
-                  <th style={{ textAlign: 'center' }}>Active Positions</th>
-                  <th>Created At</th>
-                  <th style={{ textAlign: 'center' }}>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
+                  <th style={{ minWidth: '210px' }}>Company</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Company ID</th>
+                  <th style={{ minWidth: '280px' }}>Description</th>
+                  <th style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>Active Positions</th>
+                  <th style={{ whiteSpace: 'nowrap' }}>Created At</th>
+                  <th style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>Status</th>
+                  <th style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {companies.length === 0 ? (
+                {filteredCompanies.length === 0 ? (
                   <tr>
                     <td colSpan={7} style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>
-                      No companies found in database.
+                      No companies found.
                     </td>
                   </tr>
                 ) : (
-                  companies.map(comp => (
-                  <tr key={comp.company_id}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <img
-                          src={comp.image}
-                          alt={comp.name}
-                          style={{ width: '40px', height: '40px', borderRadius: '8px', objectFit: 'cover' }}
-                        />
-                        <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{comp.name}</div>
-                      </div>
-                    </td>
+                  filteredCompanies.map(comp => {
+                    const isExpanded = !!expandedIds[comp.company_id];
+                    const desc = comp.description || '—';
+                    const isLong = desc.length > 110;
+                    const positions = comp.internships_count || 1;
+                    return (
+                      <tr key={comp.company_id}>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                            {comp.image ? (
+                              <img
+                                src={comp.image}
+                                alt={comp.name}
+                                style={{
+                                  width: '40px',
+                                  height: '40px',
+                                  borderRadius: '10px',
+                                  objectFit: 'cover',
+                                  flexShrink: 0,
+                                  border: '1px solid var(--border-color)',
+                                  background: 'var(--bg-main)'
+                                }}
+                              />
+                            ) : (
+                              <div
+                                style={{
+                                  width: '40px',
+                                  height: '40px',
+                                  borderRadius: '10px',
+                                  flexShrink: 0,
+                                  border: '1px solid var(--border-color)',
+                                  background: 'var(--bg-main)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  color: 'var(--text-muted)'
+                                }}
+                              >
+                                <Building2 size={18} />
+                              </div>
+                            )}
+                            <div style={{ fontWeight: 600, color: 'var(--text-main)', lineHeight: 1.35 }}>
+                              {comp.name}
+                            </div>
+                          </div>
+                        </td>
 
-                    <td style={{ fontFamily: 'monospace', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-                      {comp.company_id}
-                    </td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyId(comp.company_id)}
+                            title="Copy Company ID"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              fontFamily: 'monospace',
+                              fontSize: '0.78rem',
+                              color: 'var(--text-muted)',
+                              background: 'rgba(148, 163, 184, 0.08)',
+                              border: '1px solid var(--border-color)',
+                              borderRadius: '6px',
+                              padding: '4px 8px',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            <span>{comp.company_id}</span>
+                            {copiedId === comp.company_id ? (
+                              <Check size={12} color="var(--success)" />
+                            ) : (
+                              <Copy size={12} />
+                            )}
+                          </button>
+                        </td>
 
-                    <td style={{ maxWidth: '300px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                      {comp.description}
-                    </td>
+                        <td style={{ maxWidth: '380px', fontSize: '0.84rem', color: 'var(--text-muted)', lineHeight: 1.55 }}>
+                          <div
+                            style={
+                              isExpanded
+                                ? undefined
+                                : {
+                                    display: '-webkit-box',
+                                    WebkitLineClamp: 2,
+                                    WebkitBoxOrient: 'vertical',
+                                    overflow: 'hidden'
+                                  }
+                            }
+                          >
+                            {desc}
+                          </div>
+                          {isLong && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedIds(prev => ({ ...prev, [comp.company_id]: !prev[comp.company_id] }))
+                              }
+                              style={{
+                                background: 'none',
+                                border: 'none',
+                                padding: 0,
+                                marginTop: '4px',
+                                fontSize: '0.76rem',
+                                fontWeight: 600,
+                                color: 'var(--accent-soft, #60a5fa)',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {isExpanded ? 'Show less' : 'Read more'}
+                            </button>
+                          )}
+                        </td>
 
-                    <td style={{ textAlign: 'center', fontWeight: 600 }}>
-                      {comp.internships_count || 1}
-                    </td>
+                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              fontSize: '0.78rem',
+                              fontWeight: 600,
+                              background: 'rgba(26, 86, 219, 0.14)',
+                              color: 'var(--accent-soft, #60a5fa)',
+                              border: '1px solid rgba(26, 86, 219, 0.28)'
+                            }}
+                          >
+                            {positions} {positions === 1 ? 'position' : 'positions'}
+                          </span>
+                        </td>
 
-                    <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{comp.created_at}</td>
+                        <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                          {comp.created_at}
+                        </td>
 
-                    <td style={{ textAlign: 'center' }}>
-                      <span className={`badge badge-${comp.status}`}>{comp.status}</span>
-                    </td>
+                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <span className={`badge badge-${comp.status}`}>{comp.status}</span>
+                        </td>
 
-                    <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '6px' }}>
-                        <button
-                          className="action-btn delete"
-                          onClick={() => handleDelete(comp.company_id)}
-                          title="Delete Company"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )))}
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                          <div style={{ display: 'inline-flex', gap: '6px' }}>
+                            <button
+                              className="action-btn delete"
+                              onClick={() => handleDelete(comp.company_id)}
+                              title="Delete Company"
+                            >
+                              <Trash2 size={16} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           )}

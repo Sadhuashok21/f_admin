@@ -6,6 +6,8 @@ export interface AuthUser {
   name: string;
   email: string;
   role: string;
+  adminRole?: string;
+  privileges?: Record<string, boolean>;
   profile: string;
 }
 
@@ -13,6 +15,8 @@ interface AuthContextType {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  hasPrivilege: (key: string) => boolean;
+  hasAnyPrivilege: (keys: string[]) => boolean;
   login: (customUser?: any) => void;
   logout: (global?: boolean) => void;
 }
@@ -58,6 +62,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               name: `${ssoData.user.name} ${ssoData.user.lastname || ''}`.trim(),
               email: ssoData.user.email,
               role: ssoData.user.user_type === 'admin' ? 'Administrator' : 'User',
+              adminRole: ssoData.user.admin_role || undefined,
+              privileges: ssoData.user.admin_privileges || {},
               profile: ssoData.user.profile || '/as_logo.webp',
             };
             setUser(authUser);
@@ -96,6 +102,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 name: `${ssoData.user.name} ${ssoData.user.lastname || ''}`.trim(),
                 email: ssoData.user.email,
                 role: ssoData.user.user_type === 'admin' ? 'Administrator' : 'User',
+                adminRole: ssoData.user.admin_role || undefined,
+                privileges: ssoData.user.admin_privileges || {},
                 profile: ssoData.user.profile || '/as_logo.webp',
               };
               setUser(authUser);
@@ -115,6 +123,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             name: `${data.user.name} ${data.user.lastname || ''}`.trim(),
             email: data.user.email,
             role: data.user.user_type === 'admin' ? 'Administrator' : 'User',
+            adminRole: data.user.admin_role || undefined,
+            privileges: data.user.admin_privileges || {},
             profile: data.user.profile || '/as_logo.webp',
           };
           setUser(authUser);
@@ -141,6 +151,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         name: `${target.name || ''} ${target.lastname || ''}`.trim() || 'Admin User',
         email: target.email,
         role: target.user_type === 'admin' ? 'Administrator' : 'User',
+        adminRole: target.admin_role || undefined,
+        privileges: target.admin_privileges || {},
         profile: target.profile || '/as_logo.webp',
       };
       setUser(updated);
@@ -178,8 +190,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [apiBase, accountsUrl]);
 
+  const hasPrivilege = useCallback((key: string): boolean => {
+    if (!user || user.role !== 'Administrator') return false;
+    if (!user.privileges) return false;
+    return Boolean(user.privileges[key]);
+  }, [user]);
+
+  const hasAnyPrivilege = useCallback((keys: string[]): boolean => {
+    return keys.some((k) => hasPrivilege(k));
+  }, [hasPrivilege]);
+
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, isLoading, hasPrivilege, hasAnyPrivilege, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

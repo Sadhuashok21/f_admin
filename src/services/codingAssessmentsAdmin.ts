@@ -289,6 +289,54 @@ export const codingAdminApi = {
     return payload as ParsedDjangoArchiveDTO;
   },
 
+  async bulkUploadProblemZips(params: {
+    files: File[];
+    readme?: File | null;
+    question_type: string;
+    difficulty: string;
+    category?: string;
+    points?: number;
+    assessment_id?: string;
+  }): Promise<{
+    created_count: number;
+    error_count: number;
+    assessment_id: string | null;
+    problems: AdminCodingProblemDTO[];
+    errors: Array<{ file: string; error: string }>;
+  }> {
+    const token =
+      typeof window !== 'undefined'
+        ? localStorage.getItem('as_access_token') || localStorage.getItem('access_token')
+        : null;
+    const csrf = getCookie('csrftoken');
+    const formData = new FormData();
+    params.files.forEach((f) => formData.append('files', f));
+    if (params.readme) formData.append('readme', params.readme);
+    formData.append('question_type', params.question_type);
+    formData.append('difficulty', params.difficulty);
+    if (params.category) formData.append('category', params.category);
+    if (params.points !== undefined) formData.append('points', String(params.points));
+    if (params.assessment_id) formData.append('assessment_id', params.assessment_id);
+
+    const res = await fetch(`${API_BASE}/apps/skiltrix/api/assessments/coding/admin/problems/bulk-upload-zip/`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+        'X-Admin-Portal': 'true',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(csrf ? { 'X-CSRFToken': csrf } : {}),
+      },
+      body: formData,
+    });
+    const text = await res.text();
+    const payload = text ? JSON.parse(text) : {};
+    if (!res.ok) {
+      throw new Error(payload?.detail || payload?.error || `HTTP ${res.status}`);
+    }
+    return payload;
+  },
+
   async listProblems(): Promise<{
     problems: AdminCodingProblemDTO[];
     default_starter_codes: Record<string, string>;

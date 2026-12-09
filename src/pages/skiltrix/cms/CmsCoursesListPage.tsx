@@ -25,6 +25,7 @@ import { CmsCourse } from '../../../types/cms';
 export const CmsCoursesListPage: React.FC = () => {
   const navigate = useNavigate();
   const [courses, setCourses] = useState<CmsCourse[]>([]);
+  const [videoCourses, setVideoCourses] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
@@ -36,6 +37,7 @@ export const CmsCoursesListPage: React.FC = () => {
   const [formDescription, setFormDescription] = useState('');
   const [formCategory, setFormCategory] = useState('Programming');
   const [formImage, setFormImage] = useState('');
+  const [formLinkedCourseId, setFormLinkedCourseId] = useState('');
   const [imageUploading, setImageUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [formStatus, setFormStatus] = useState<'draft' | 'published' | 'archived'>('published');
@@ -45,8 +47,12 @@ export const CmsCoursesListPage: React.FC = () => {
   const fetchCourses = async () => {
     setLoading(true);
     try {
-      const data = await cmsApi.getCourses();
-      setCourses(data);
+      const [cmsData, vidCourses] = await Promise.all([
+        cmsApi.getCourses(),
+        api.getCourses().catch(() => []),
+      ]);
+      setCourses(cmsData);
+      setVideoCourses(Array.isArray(vidCourses) ? vidCourses : []);
     } catch (err: any) {
       console.error(err);
     } finally {
@@ -65,6 +71,7 @@ export const CmsCoursesListPage: React.FC = () => {
     setFormDescription('');
     setFormCategory('Programming');
     setFormImage('');
+    setFormLinkedCourseId('');
     setImageUploading(false);
     setUploadProgress(0);
     setFormStatus('published');
@@ -79,6 +86,7 @@ export const CmsCoursesListPage: React.FC = () => {
     setFormDescription(c.description || '');
     setFormCategory(c.category || 'Programming');
     setFormImage(c.image || '');
+    setFormLinkedCourseId(c.linked_course_id || '');
     setImageUploading(false);
     setUploadProgress(0);
     setFormStatus(c.status);
@@ -134,6 +142,7 @@ export const CmsCoursesListPage: React.FC = () => {
           description: formDescription.trim(),
           category: formCategory.trim(),
           image: formImage.trim(),
+          linked_course_id: formLinkedCourseId.trim(),
           status: formStatus
         });
       } else {
@@ -143,6 +152,7 @@ export const CmsCoursesListPage: React.FC = () => {
           description: formDescription.trim(),
           category: formCategory.trim(),
           image: formImage.trim(),
+          linked_course_id: formLinkedCourseId.trim(),
           status: formStatus
         });
       }
@@ -434,9 +444,26 @@ export const CmsCoursesListPage: React.FC = () => {
                   fontSize: '0.82rem',
                   color: 'var(--text-muted, #94a3b8)'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Layers size={14} color="#6366f1" />
-                    <span>{c.pages_count ?? 0} Pages</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Layers size={14} color="#6366f1" />
+                      <span>{c.pages_count ?? 0} Pages</span>
+                    </div>
+                    {c.linked_course_id && (
+                      <span
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: '999px',
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          background: 'rgba(16, 185, 129, 0.14)',
+                          color: '#34d399',
+                          border: '1px solid rgba(16, 185, 129, 0.25)',
+                        }}
+                      >
+                        + {c.videos_count ?? 0} Videos Linked
+                      </span>
+                    )}
                   </div>
 
                   <button
@@ -775,6 +802,36 @@ export const CmsCoursesListPage: React.FC = () => {
                       fontSize: '0.84rem'
                     }}
                   />
+                </div>
+              </div>
+
+              <div style={{ marginBottom: '1rem' }}>
+                <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 500, marginBottom: '6px' }}>
+                  Combine with Video Course (Videos + Theory)
+                </label>
+                <select
+                  value={formLinkedCourseId}
+                  onChange={e => setFormLinkedCourseId(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '0.6rem 0.8rem',
+                    backgroundColor: '#0f172a',
+                    border: '1px solid var(--border-color, #334155)',
+                    borderRadius: '6px',
+                    color: 'inherit',
+                    outline: 'none',
+                    fontSize: '0.88rem'
+                  }}
+                >
+                  <option value="">— Theory Pages Only (No Linked Video Course) —</option>
+                  {videoCourses.map((vc: any) => (
+                    <option key={vc.course_id} value={vc.course_id}>
+                      {vc.name} ({vc.course_id})
+                    </option>
+                  ))}
+                </select>
+                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted, #94a3b8)', marginTop: '4px' }}>
+                  Combines the selected Video Course with this Theory Course into a single unified course on SkilTrix.
                 </div>
               </div>
 

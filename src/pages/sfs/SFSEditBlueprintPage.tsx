@@ -21,6 +21,7 @@ export const SFSEditBlueprintPage: React.FC = () => {
   const [name, setName] = useState('');
   const [type, setType] = useState<string>('blueprint');
   const [sfsLink, setSfsLink] = useState('');
+  const [position, setPosition] = useState<number>(0);
   const [status, setStatus] = useState<Blueprint['status']>('approved');
 
   // Real metrics (read only)
@@ -51,6 +52,7 @@ export const SFSEditBlueprintPage: React.FC = () => {
           setName(bp.name);
           setType(bp.type || 'blueprint');
           setSfsLink(bp.sfs_link || '');
+          setPosition(bp.position ?? 0);
           setStatus(bp.status);
 
           setRealViews(bp.views || 0);
@@ -127,6 +129,7 @@ export const SFSEditBlueprintPage: React.FC = () => {
         type: type as Blueprint['type'],
         status,
         sfs_link: sfsLink,
+        position: Math.max(0, Number(position) || 0),
         fviews: Number(fakeViews),
         flikes: Number(fakeLikes),
         fdownloads: Number(fakeDownloads),
@@ -242,6 +245,20 @@ export const SFSEditBlueprintPage: React.FC = () => {
                 <option value="pending">Pending Review</option>
                 <option value="disapproved">Disapproved</option>
               </select>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="bp_position">
+                Position Order <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 400 }}>(1 = first, 0 = default)</span>
+              </label>
+              <input
+                type="number"
+                id="bp_position"
+                min={0}
+                className="form-input"
+                value={position}
+                onChange={e => setPosition(Math.max(0, Number(e.target.value) || 0))}
+              />
             </div>
           </div>
 

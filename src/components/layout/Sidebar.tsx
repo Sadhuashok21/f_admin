@@ -10,7 +10,6 @@ import {
   TrainTrack,
   ScrollText,
   Users,
-  CreditCard,
   LogOut,
   ArrowLeft,
   Globe2,
@@ -34,7 +33,11 @@ import {
   CheckCircle2,
   PenTool,
   Compass,
-  ShieldCheck
+  ShieldCheck,
+  MapPin,
+  Layers,
+  Navigation,
+  Calendar
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -46,7 +49,7 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) => {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, logout, hasPrivilege, hasAnyPrivilege } = useAuth();
 
   const pathname = location.pathname;
 
@@ -55,6 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
   const isSFS = pathname.startsWith('/sfs');
   const isSkiltrix = pathname.startsWith('/skiltrix') && !isCms;
   const isLogs = pathname.startsWith('/logs');
+  const isTransportHub = pathname.startsWith('/transport-hub');
 
   const handleItemClick = () => {
     if (window.innerWidth < 768 && onCloseMobile) {
@@ -67,6 +71,80 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
     navigate('/access-restricted');
   };
 
+  // Render Transport Hub specific sidebar
+  if (isTransportHub) {
+    return (
+      <aside className={`sidebar ${collapsed ? 'collapsed' : ''}`}>
+        <div
+          className="sidebar-header"
+          onClick={() => navigate('/')}
+          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-soft, #34d399)' }}
+        >
+          <ArrowLeft size={16} />
+          <h2 style={{ color: 'var(--accent-soft, #34d399)', margin: 0 }}>Back to Main Panel</h2>
+        </div>
+
+        <div style={{ padding: '0.5rem 1rem 0.25rem', fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
+          Transport Hub
+        </div>
+
+        <ul className="sidebar-menu">
+          <li>
+            <NavLink to="/transport-hub" end className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <LayoutDashboard size={18} />
+              <span className="sidebar_icons_name">Overview &amp; JSON</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/transport-hub/stations" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <MapPin size={18} />
+              <span className="sidebar_icons_name">Stations</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/transport-hub/trains" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <TrainTrack size={18} />
+              <span className="sidebar_icons_name">Trains</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/transport-hub/operating-days" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Calendar size={18} />
+              <span className="sidebar_icons_name">Operating Days</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/transport-hub/accommodations" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Layers size={18} />
+              <span className="sidebar_icons_name">Accommodations</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/transport-hub/train-accommodations" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <FolderGit2 size={18} />
+              <span className="sidebar_icons_name">Train Classes</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/transport-hub/stops" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Navigation size={18} />
+              <span className="sidebar_icons_name">Train Stops</span>
+            </NavLink>
+          </li>
+        </ul>
+
+        {isAuthenticated && (
+          <div className="sidebar-footer">
+            <button className="sidebar_item" onClick={handleLogout} style={{ width: '100%', background: 'transparent', border: 'none' }}>
+              <LogOut size={18} color="var(--danger)" />
+              <span className="sidebar_icons_name" style={{ color: 'var(--danger)' }}>Log out</span>
+            </button>
+          </div>
+        )}
+      </aside>
+    );
+  }
+
   // Render CMS Content Management specific sidebar
   if (isCms) {
     return (
@@ -74,10 +152,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
         <div
           className="sidebar-header"
           onClick={() => navigate('/skiltrix')}
-          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: '#93c5fd' }}
+          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-soft, #34d399)' }}
         >
           <ArrowLeft size={16} />
-          <h2 style={{ color: '#93c5fd', margin: 0 }}>Back to SkilTrix</h2>
+          <h2 style={{ color: 'var(--accent-soft, #34d399)', margin: 0 }}>Back to SkilTrix</h2>
         </div>
 
         <div style={{ padding: '0.5rem 1rem 0.25rem', fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
@@ -148,10 +226,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
         <div
           className="sidebar-header"
           onClick={() => navigate('/')}
-          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: '#93c5fd' }}
+          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-soft, #34d399)' }}
         >
           <ArrowLeft size={16} />
-          <h2 style={{ color: '#93c5fd', margin: 0 }}>Back to Main Panel</h2>
+          <h2 style={{ color: 'var(--accent-soft, #34d399)', margin: 0 }}>Back to Main Panel</h2>
         </div>
 
         <div style={{ padding: '0.5rem 1rem 0.25rem', fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
@@ -228,10 +306,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
         <div
           className="sidebar-header"
           onClick={() => navigate('/')}
-          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: '#93c5fd' }}
+          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-soft, #34d399)' }}
         >
           <ArrowLeft size={16} />
-          <h2 style={{ color: '#93c5fd', margin: 0 }}>Back to Main Panel</h2>
+          <h2 style={{ color: 'var(--accent-soft, #34d399)', margin: 0 }}>Back to Main Panel</h2>
         </div>
 
         <div style={{ padding: '0.5rem 1rem 0.25rem', fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
@@ -338,10 +416,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
         <div
           className="sidebar-header"
           onClick={() => navigate('/')}
-          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: '#93c5fd' }}
+          style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--accent-soft, #34d399)' }}
         >
           <ArrowLeft size={16} />
-          <h2 style={{ color: '#93c5fd', margin: 0 }}>Back to Main Panel</h2>
+          <h2 style={{ color: 'var(--accent-soft, #34d399)', margin: 0 }}>Back to Main Panel</h2>
         </div>
 
         <div style={{ padding: '0.5rem 1rem 0.25rem', fontSize: '1.05rem', fontWeight: 700, color: '#f8fafc' }}>
@@ -408,82 +486,99 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
           </NavLink>
         </li>
 
-        <li>
-          <NavLink to="/sfs" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <Rocket size={18} />
-            <span className="sidebar_icons_name">SFS</span>
-          </NavLink>
-        </li>
+        {hasPrivilege('can_manage_sfs') && (
+          <li>
+            <NavLink to="/sfs" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Rocket size={18} />
+              <span className="sidebar_icons_name">SFS</span>
+            </NavLink>
+          </li>
+        )}
 
-        <li>
-          <NavLink to="/database" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <Database size={18} />
-            <span className="sidebar_icons_name">Database</span>
-          </NavLink>
-        </li>
+        {hasPrivilege('can_manage_database') && (
+          <li>
+            <NavLink to="/database" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Database size={18} />
+              <span className="sidebar_icons_name">Database</span>
+            </NavLink>
+          </li>
+        )}
 
-        <li>
-          <NavLink to="/sonicora" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <Music size={18} />
-            <span className="sidebar_icons_name">SonicOra</span>
-          </NavLink>
-        </li>
+        {hasPrivilege('can_manage_sonicora') && (
+          <li>
+            <NavLink to="/sonicora" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Music size={18} />
+              <span className="sidebar_icons_name">SonicOra</span>
+            </NavLink>
+          </li>
+        )}
 
-        <li>
-          <NavLink to="/skiltrix" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <GraduationCap size={18} />
-            <span className="sidebar_icons_name">SkilTrix</span>
-          </NavLink>
-        </li>
+        {hasAnyPrivilege(['can_manage_skiltrix', 'can_manage_courses', 'can_manage_cms']) && (
+          <li>
+            <NavLink
+              to={hasAnyPrivilege(['can_manage_skiltrix', 'can_manage_courses']) ? '/skiltrix' : '/skiltrix/cms'}
+              className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`}
+              onClick={handleItemClick}
+            >
+              <GraduationCap size={18} />
+              <span className="sidebar_icons_name">SkilTrix</span>
+            </NavLink>
+          </li>
+        )}
 
-        <li>
-          <NavLink to="/krishi" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <Hammer size={18} />
-            <span className="sidebar_icons_name">Krishi</span>
-          </NavLink>
-        </li>
+        {hasAnyPrivilege(['can_manage_admins', 'can_manage_database']) && (
+          <>
+            <li>
+              <NavLink to="/krishi" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+                <Hammer size={18} />
+                <span className="sidebar_icons_name">Krishi</span>
+              </NavLink>
+            </li>
 
-        <li>
-          <NavLink to="/transport-hub" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <TrainTrack size={18} />
-            <span className="sidebar_icons_name">Transport Hub</span>
-          </NavLink>
-        </li>
+            <li>
+              <NavLink to="/transport-hub" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+                <TrainTrack size={18} />
+                <span className="sidebar_icons_name">Transport Hub</span>
+              </NavLink>
+            </li>
+          </>
+        )}
 
-        <li>
-          <NavLink to="/logs" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <ScrollText size={18} />
-            <span className="sidebar_icons_name">Logs</span>
-          </NavLink>
-        </li>
+        {hasPrivilege('can_view_logs') && (
+          <li>
+            <NavLink to="/logs" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <ScrollText size={18} />
+              <span className="sidebar_icons_name">Logs</span>
+            </NavLink>
+          </li>
+        )}
 
-        <li>
-          <NavLink to="/users" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <Users size={18} />
-            <span className="sidebar_icons_name">Users</span>
-          </NavLink>
-        </li>
+        {hasPrivilege('can_manage_users') && (
+          <li>
+            <NavLink to="/users" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Users size={18} />
+              <span className="sidebar_icons_name">Users</span>
+            </NavLink>
+          </li>
+        )}
 
-        <li>
-          <NavLink to="/accounts" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <ShieldCheck size={18} />
-            <span className="sidebar_icons_name">Admin Accounts</span>
-          </NavLink>
-        </li>
+        {hasPrivilege('can_manage_admins') && (
+          <li>
+            <NavLink to="/accounts" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <ShieldCheck size={18} />
+              <span className="sidebar_icons_name">Admin Accounts</span>
+            </NavLink>
+          </li>
+        )}
 
-        <li>
-          <NavLink to="/contacts" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <MessageSquare size={18} />
-            <span className="sidebar_icons_name">Inquiries</span>
-          </NavLink>
-        </li>
-
-        <li>
-          <NavLink to="/payments" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
-            <CreditCard size={18} />
-            <span className="sidebar_icons_name">Payments</span>
-          </NavLink>
-        </li>
+        {hasPrivilege('can_manage_inquiries') && (
+          <li>
+            <NavLink to="/contacts" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <MessageSquare size={18} />
+              <span className="sidebar_icons_name">Inquiries</span>
+            </NavLink>
+          </li>
+        )}
       </ul>
 
       {isAuthenticated && (

@@ -38,6 +38,7 @@ export interface Blueprint {
   fviews?: number;
   fshare?: number;
   sfs_link?: string;
+  position?: number;
   status: 'approved' | 'disapproved' | 'pending';
   created_at?: string;
 }
@@ -122,6 +123,8 @@ export interface Video {
   status: 'active' | 'inactive';
   created_at: string;
   comments_count?: number;
+  views?: number;
+  likes?: number;
 }
 
 export interface VideoComment {
