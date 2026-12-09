@@ -90,7 +90,7 @@ export const UserLogActivityPage: React.FC = () => {
   };
 
   return (
-    <div>
+    <div style={{ minWidth: 0, maxWidth: '100%' }}>
       <div className="page-header">
         <div>
           <h1 className="page-title">Your Log Activity</h1>
@@ -178,22 +178,22 @@ export const UserLogActivityPage: React.FC = () => {
 
       {/* Activity Table */}
       <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-        <div className="table-responsive">
+        <div className="table-responsive" style={{ width: '100%', overflowX: 'auto' }}>
           {loading ? (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
               <Loader2 className="animate-spin" size={24} style={{ marginRight: '8px' }} />
               <span>Fetching live activity ledger from database...</span>
             </div>
           ) : (
-            <table className="custom-table">
+            <table className="custom-table" style={{ tableLayout: 'fixed', width: '100%', minWidth: '860px' }}>
               <thead>
                 <tr>
-                  <th style={{ width: '90px' }}>Log ID</th>
-                  <th style={{ width: '200px' }}>Operation / Category</th>
-                  <th>Change Description</th>
-                  <th style={{ width: '180px' }}>User</th>
-                  <th style={{ width: '160px' }}>Date / Time</th>
-                  <th style={{ width: '80px', textAlign: 'center' }}>View</th>
+                  <th style={{ width: '115px', whiteSpace: 'nowrap' }}>Log ID</th>
+                  <th style={{ width: '210px' }}>Operation / Category</th>
+                  <th style={{ width: '270px' }}>Change Description</th>
+                  <th style={{ width: '150px' }}>User</th>
+                  <th style={{ width: '145px', whiteSpace: 'nowrap' }}>Date / Time</th>
+                  <th style={{ width: '70px', textAlign: 'center', whiteSpace: 'nowrap' }}>View</th>
                 </tr>
               </thead>
               <tbody>
@@ -204,45 +204,87 @@ export const UserLogActivityPage: React.FC = () => {
                     </td>
                   </tr>
                 ) : (
-                  currentActivities.map(act => (
-                    <tr
-                      key={act.id}
-                      onClick={() => setSelectedActivity(act)}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      <td style={{ fontWeight: 600, color: 'var(--primary)', fontFamily: 'monospace' }}>
-                        #{act.id}
-                      </td>
-                      <td>
-                        <Badge variant="primary">{act.activity_id}</Badge>
-                      </td>
-                      <td style={{ fontWeight: 500 }}>
-                        {act.change}
-                      </td>
-                      <td style={{ color: 'var(--text-muted)' }}>
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          <UserIcon size={14} color="var(--primary)" />
-                          {act.user}
-                        </span>
-                      </td>
-                      <td style={{ fontSize: '0.85rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                        {act.time}
-                      </td>
-                      <td style={{ textAlign: 'center' }}>
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '4px 8px' }}
-                          onClick={e => {
-                            e.stopPropagation();
-                            setSelectedActivity(act);
+                  currentActivities.map(act => {
+                    const isErr = String(act.id).startsWith('ERR') || /Alert \[5\d\d\]|Alert \[4\d\d\]/i.test(act.change);
+                    return (
+                      <tr
+                        key={act.id}
+                        onClick={() => setSelectedActivity(act)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <td
+                          style={{
+                            fontWeight: 700,
+                            color: isErr ? '#f87171' : 'var(--accent-soft, #60a5fa)',
+                            fontFamily: 'monospace',
+                            fontSize: '0.82rem',
+                            whiteSpace: 'nowrap',
                           }}
-                          title="View Details"
                         >
-                          <Eye size={14} />
-                        </button>
-                      </td>
-                    </tr>
-                  ))
+                          #{act.id}
+                        </td>
+                        <td>
+                          <span
+                            title={act.activity_id}
+                            style={{
+                              display: 'inline-block',
+                              maxWidth: '100%',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              whiteSpace: 'nowrap',
+                              fontFamily: 'monospace',
+                              fontSize: '0.76rem',
+                              fontWeight: 600,
+                              padding: '3px 9px',
+                              borderRadius: '999px',
+                              background: isErr ? 'rgba(220, 38, 38, 0.12)' : 'rgba(26, 86, 219, 0.14)',
+                              color: isErr ? '#f87171' : '#93c5fd',
+                              border: isErr ? '1px solid rgba(220, 38, 38, 0.28)' : '1px solid rgba(26, 86, 219, 0.3)',
+                            }}
+                          >
+                            {act.activity_id}
+                          </span>
+                        </td>
+                        <td style={{ fontWeight: 500, fontSize: '0.84rem', lineHeight: 1.45 }}>
+                          <div
+                            title={act.change}
+                            style={{
+                              display: '-webkit-box',
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: 'vertical',
+                              overflow: 'hidden',
+                            }}
+                          >
+                            {act.change}
+                          </div>
+                        </td>
+                        <td style={{ color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', maxWidth: '100%' }}>
+                            <UserIcon size={14} color="var(--accent-soft, #60a5fa)" style={{ flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {act.user}
+                            </span>
+                          </span>
+                        </td>
+                        <td style={{ fontSize: '0.8rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                          {act.time}
+                        </td>
+                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                          <button
+                            className="btn btn-secondary btn-sm"
+                            style={{ padding: '4px 8px' }}
+                            onClick={e => {
+                              e.stopPropagation();
+                              setSelectedActivity(act);
+                            }}
+                            title="View Details"
+                          >
+                            <Eye size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

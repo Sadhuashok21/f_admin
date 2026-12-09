@@ -8,6 +8,9 @@ export interface CmsCourse {
   icon: string;
   image?: string;
   image_url?: string;
+  linked_course_id?: string;
+  linked_course_name?: string;
+  videos_count?: number;
   status: 'draft' | 'published' | 'archived';
   order: number;
   pages_count?: number;

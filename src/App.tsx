@@ -1,13 +1,12 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdminLayout } from './components/layout/AdminLayout';
 import './App.css';
 
 // Root Pages
 import { DashboardPage } from './pages/dashboard/DashboardPage';
-import { PaymentsPage } from './pages/payments/PaymentsPage';
 import { AccessRestrictedPage } from './pages/access-restricted/AccessRestrictedPage';
 import { ErrorPage } from './pages/errors/ErrorPage';
 
@@ -51,6 +50,14 @@ import { SonicoraHeroUploadPage } from './pages/sonicora/SonicoraHeroUploadPage'
 
 // Transport Hub & Krishi
 import { TransportHubPage } from './pages/transport_hub/TransportHubPage';
+import {
+  TransportStationsPage,
+  TransportTrainsPage,
+  TransportOperatingDaysPage,
+  TransportAccommodationsPage,
+  TransportTrainAccommodationsPage,
+  TransportStopsPage,
+} from './pages/transport_hub/TransportModelPages';
 import { KrishiPage } from './pages/krishi/KrishiPage';
 
 // Database Manager
@@ -69,6 +76,22 @@ import { UserProfilePage } from './pages/user_profile/UserProfilePage';
 import { UserLogActivityPage } from './pages/user_profile/UserLogActivityPage';
 import { AuthCallback } from './auth/Callback';
 
+const RequirePrivilege: React.FC<{
+  privilege?: string;
+  privilegesAny?: string[];
+  children: React.ReactElement;
+}> = ({ privilege, privilegesAny, children }) => {
+  const { isLoading, hasPrivilege, hasAnyPrivilege } = useAuth();
+  if (isLoading) return null;
+  if (privilege && !hasPrivilege(privilege)) {
+    return <Navigate to="/access-restricted" replace />;
+  }
+  if (privilegesAny && !hasAnyPrivilege(privilegesAny)) {
+    return <Navigate to="/access-restricted" replace />;
+  }
+  return children;
+};
+
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
@@ -84,74 +107,79 @@ export const App: React.FC = () => {
             <Route element={<AdminLayout />}>
               {/* Main Admin Dashboard */}
               <Route path="/" element={<DashboardPage />} />
-              <Route path="/payments" element={<PaymentsPage />} />
 
               {/* SFS Module Routes */}
-              <Route path="/sfs" element={<SFSOverviewPage />} />
-              <Route path="/sfs/blueprints" element={<SFSBlueprintsPage />} />
-              <Route path="/sfs/planets" element={<SFSBlueprintsPage filterType="planet" pageTitle="Planets & Worlds" />} />
-              <Route path="/sfs/mods" element={<SFSBlueprintsPage filterType="mod" pageTitle="Mods" />} />
-              <Route path="/sfs/edit_bp" element={<SFSEditBlueprintPage />} />
-              <Route path="/sfs/upload_bp" element={<SFSUploadBlueprintPage />} />
-              <Route path="/sfs/categories" element={<SFSCategoriesPage />} />
-              <Route path="/sfs/upload_category" element={<SFSUploadCategoryPage />} />
-              <Route path="/sfs/users" element={<SFSUsersPage />} />
-              <Route path="/sfs/notifications" element={<SFSNotificationsPage />} />
-              <Route path="/sfs/logs" element={<SFSLogsPage />} />
+              <Route path="/sfs" element={<RequirePrivilege privilege="can_manage_sfs"><SFSOverviewPage /></RequirePrivilege>} />
+              <Route path="/sfs/blueprints" element={<RequirePrivilege privilege="can_manage_sfs"><SFSBlueprintsPage /></RequirePrivilege>} />
+              <Route path="/sfs/planets" element={<RequirePrivilege privilege="can_manage_sfs"><SFSBlueprintsPage filterType="planet" pageTitle="Planets & Worlds" /></RequirePrivilege>} />
+              <Route path="/sfs/mods" element={<RequirePrivilege privilege="can_manage_sfs"><SFSBlueprintsPage filterType="mod" pageTitle="Mods" /></RequirePrivilege>} />
+              <Route path="/sfs/edit_bp" element={<RequirePrivilege privilege="can_manage_sfs"><SFSEditBlueprintPage /></RequirePrivilege>} />
+              <Route path="/sfs/upload_bp" element={<RequirePrivilege privilege="can_manage_sfs"><SFSUploadBlueprintPage /></RequirePrivilege>} />
+              <Route path="/sfs/categories" element={<RequirePrivilege privilege="can_manage_sfs"><SFSCategoriesPage /></RequirePrivilege>} />
+              <Route path="/sfs/upload_category" element={<RequirePrivilege privilege="can_manage_sfs"><SFSUploadCategoryPage /></RequirePrivilege>} />
+              <Route path="/sfs/users" element={<RequirePrivilege privilege="can_manage_sfs"><SFSUsersPage /></RequirePrivilege>} />
+              <Route path="/sfs/notifications" element={<RequirePrivilege privilege="can_manage_sfs"><SFSNotificationsPage /></RequirePrivilege>} />
+              <Route path="/sfs/logs" element={<RequirePrivilege privilege="can_manage_sfs"><SFSLogsPage /></RequirePrivilege>} />
 
               {/* SkilTrix Module Routes */}
-              <Route path="/skiltrix" element={<SkiltrixOverviewPage />} />
-              <Route path="/skiltrix/internships" element={<SkiltrixInternshipsPage />} />
-              <Route path="/skiltrix/courses" element={<SkiltrixCoursesPage />} />
-              <Route path="/skiltrix/videos" element={<SkiltrixVideosPage />} />
-              <Route path="/skiltrix/comments" element={<SkiltrixCommentsPage />} />
-              <Route path="/skiltrix/companies" element={<SkiltrixCompaniesPage />} />
-              <Route path="/skiltrix/languages" element={<SkiltrixLanguagesPage />} />
-              <Route path="/skiltrix/users" element={<SkiltrixUsersPage />} />
-              <Route path="/skiltrix/submissions" element={<SkiltrixSubmissionsPage />} />
-              <Route path="/skiltrix/compiler-pricing" element={<SkiltrixCompilerPricingPage />} />
-              <Route path="/skiltrix/coding-assessments" element={<SkiltrixCodingAssessmentsPage />} />
-              <Route path="/skiltrix/roadmaps" element={<SkiltrixRoadmapsPage />} />
+              <Route path="/skiltrix" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixOverviewPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/internships" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixInternshipsPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/courses" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixCoursesPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/videos" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixVideosPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/comments" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixCommentsPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/companies" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixCompaniesPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/languages" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixLanguagesPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/users" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixUsersPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/submissions" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixSubmissionsPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/compiler-pricing" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixCompilerPricingPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/coding-assessments" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixCodingAssessmentsPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/roadmaps" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixRoadmapsPage /></RequirePrivilege>} />
 
               {/* SkilTrix CMS Course Builder Routes */}
-              <Route path="/skiltrix/cms" element={<CmsCoursesListPage />} />
-              <Route path="/skiltrix/cms/courses" element={<CmsCoursesListPage />} />
-              <Route path="/skiltrix/cms/pages" element={<CmsPagesListPage />} />
-              <Route path="/skiltrix/cms/pages/create" element={<CmsPageBuilderPage />} />
-              <Route path="/skiltrix/cms/pages/:pageId" element={<CmsPageBuilderPage />} />
-              <Route path="/skiltrix/cms/media" element={<CmsMediaLibraryPage />} />
-              <Route path="/skiltrix/cms/navigation" element={<CmsNavigationManagerPage />} />
-              <Route path="/skiltrix/cms/drafts" element={<CmsPagesListPage initialStatusFilter="draft" pageTitle="Draft Course Pages" />} />
-              <Route path="/skiltrix/cms/published" element={<CmsPagesListPage initialStatusFilter="published" pageTitle="Published Course Pages" />} />
+              <Route path="/skiltrix/cms" element={<RequirePrivilege privilege="can_manage_cms"><CmsCoursesListPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/cms/courses" element={<RequirePrivilege privilege="can_manage_cms"><CmsCoursesListPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/cms/pages" element={<RequirePrivilege privilege="can_manage_cms"><CmsPagesListPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/cms/pages/create" element={<RequirePrivilege privilege="can_manage_cms"><CmsPageBuilderPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/cms/pages/:pageId" element={<RequirePrivilege privilege="can_manage_cms"><CmsPageBuilderPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/cms/media" element={<RequirePrivilege privilege="can_manage_cms"><CmsMediaLibraryPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/cms/navigation" element={<RequirePrivilege privilege="can_manage_cms"><CmsNavigationManagerPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/cms/drafts" element={<RequirePrivilege privilege="can_manage_cms"><CmsPagesListPage initialStatusFilter="draft" pageTitle="Draft Course Pages" /></RequirePrivilege>} />
+              <Route path="/skiltrix/cms/published" element={<RequirePrivilege privilege="can_manage_cms"><CmsPagesListPage initialStatusFilter="published" pageTitle="Published Course Pages" /></RequirePrivilege>} />
 
               {/* SonicOra Module Routes */}
-              <Route path="/sonicora" element={<SonicoraOverviewPage />} />
-              <Route path="/sonicora/movie_upload" element={<SonicoraMovieUploadPage />} />
-              <Route path="/sonicora/song_upload" element={<SonicoraSongUploadPage />} />
-              <Route path="/sonicora/hero_upload" element={<SonicoraHeroUploadPage />} />
+              <Route path="/sonicora" element={<RequirePrivilege privilege="can_manage_sonicora"><SonicoraOverviewPage /></RequirePrivilege>} />
+              <Route path="/sonicora/movie_upload" element={<RequirePrivilege privilege="can_manage_sonicora"><SonicoraMovieUploadPage /></RequirePrivilege>} />
+              <Route path="/sonicora/song_upload" element={<RequirePrivilege privilege="can_manage_sonicora"><SonicoraSongUploadPage /></RequirePrivilege>} />
+              <Route path="/sonicora/hero_upload" element={<RequirePrivilege privilege="can_manage_sonicora"><SonicoraHeroUploadPage /></RequirePrivilege>} />
 
               {/* Transport Hub & Krishi Routes */}
-              <Route path="/transport-hub" element={<TransportHubPage />} />
-              <Route path="/krishi" element={<KrishiPage />} />
+              <Route path="/transport-hub" element={<RequirePrivilege privilegesAny={['can_manage_admins', 'can_manage_database']}><TransportHubPage /></RequirePrivilege>} />
+              <Route path="/transport-hub/stations" element={<RequirePrivilege privilegesAny={['can_manage_admins', 'can_manage_database']}><TransportStationsPage /></RequirePrivilege>} />
+              <Route path="/transport-hub/trains" element={<RequirePrivilege privilegesAny={['can_manage_admins', 'can_manage_database']}><TransportTrainsPage /></RequirePrivilege>} />
+              <Route path="/transport-hub/operating-days" element={<RequirePrivilege privilegesAny={['can_manage_admins', 'can_manage_database']}><TransportOperatingDaysPage /></RequirePrivilege>} />
+              <Route path="/transport-hub/accommodations" element={<RequirePrivilege privilegesAny={['can_manage_admins', 'can_manage_database']}><TransportAccommodationsPage /></RequirePrivilege>} />
+              <Route path="/transport-hub/train-accommodations" element={<RequirePrivilege privilegesAny={['can_manage_admins', 'can_manage_database']}><TransportTrainAccommodationsPage /></RequirePrivilege>} />
+              <Route path="/transport-hub/stops" element={<RequirePrivilege privilegesAny={['can_manage_admins', 'can_manage_database']}><TransportStopsPage /></RequirePrivilege>} />
+              <Route path="/krishi" element={<RequirePrivilege privilegesAny={['can_manage_admins', 'can_manage_database']}><KrishiPage /></RequirePrivilege>} />
 
               {/* Database Manager Routes */}
-              <Route path="/database" element={<DatabaseManagerPage />} />
+              <Route path="/database" element={<RequirePrivilege privilege="can_manage_database"><DatabaseManagerPage /></RequirePrivilege>} />
 
               {/* Logs Module Routes */}
-              <Route path="/logs" element={<LogsPage />} />
-              <Route path="/logs/errors" element={<LogsPage />} />
-              <Route path="/logs/total-activity" element={<LogsPage />} />
+              <Route path="/logs" element={<RequirePrivilege privilege="can_view_logs"><LogsPage /></RequirePrivilege>} />
+              <Route path="/logs/errors" element={<RequirePrivilege privilege="can_view_logs"><LogsPage /></RequirePrivilege>} />
+              <Route path="/logs/total-activity" element={<RequirePrivilege privilege="can_view_logs"><LogsPage /></RequirePrivilege>} />
 
               {/* Users Directory Routes */}
-              <Route path="/users" element={<UsersPage />} />
+              <Route path="/users" element={<RequirePrivilege privilege="can_manage_users"><UsersPage /></RequirePrivilege>} />
 
               {/* Accounts & Admin Privileges Module */}
-              <Route path="/accounts" element={<AccountsManagementPage />} />
-              <Route path="/accounts/admins" element={<AccountsManagementPage />} />
+              <Route path="/accounts" element={<RequirePrivilege privilege="can_manage_admins"><AccountsManagementPage /></RequirePrivilege>} />
+              <Route path="/accounts/admins" element={<RequirePrivilege privilege="can_manage_admins"><AccountsManagementPage /></RequirePrivilege>} />
 
               {/* Contact Requests & Inquiries Routes */}
-              <Route path="/contacts" element={<ContactRequestsPage />} />
-              <Route path="/inquiries" element={<ContactRequestsPage />} />
+              <Route path="/contacts" element={<RequirePrivilege privilege="can_manage_inquiries"><ContactRequestsPage /></RequirePrivilege>} />
+              <Route path="/inquiries" element={<RequirePrivilege privilege="can_manage_inquiries"><ContactRequestsPage /></RequirePrivilege>} />
 
               {/* User Profile & Audit Trail Routes */}
               <Route path="/profile" element={<UserProfilePage />} />

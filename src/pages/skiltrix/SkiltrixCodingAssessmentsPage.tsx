@@ -212,6 +212,16 @@ export function SkiltrixCodingAssessmentsPage() {
   const folderInputRef = React.useRef<HTMLInputElement | null>(null);
   const zipInputRef = React.useRef<HTMLInputElement | null>(null);
   const hiddenTestInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [showBulkZipModal, setShowBulkZipModal] = useState(false);
+  const [bulkZipFiles, setBulkZipFiles] = useState<File[]>([]);
+  const [bulkReadmeFile, setBulkReadmeFile] = useState<File | null>(null);
+  const [bulkQuestionType, setBulkQuestionType] = useState<'django_debug' | 'debugging' | 'algorithmic' | 'sql'>('django_debug');
+  const [bulkDifficulty, setBulkDifficulty] = useState<'Easy' | 'Medium' | 'Hard'>('Medium');
+  const [bulkCategory, setBulkCategory] = useState('Backend Debugging');
+  const [bulkPoints, setBulkPoints] = useState(100);
+  const [bulkAssessmentId, setBulkAssessmentId] = useState('');
+  const [bulkUploading, setBulkUploading] = useState(false);
+  const [bulkError, setBulkError] = useState<string | null>(null);
   const [probForm, setProbForm] = useState({
     title: '',
     difficulty: 'Medium' as 'Easy' | 'Medium' | 'Hard',
@@ -893,9 +903,20 @@ export function SkiltrixCodingAssessmentsPage() {
             Create algorithmic problems, public/hidden test cases, scheduled assessments, batch assignments, and analytics.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
           <button style={btnSecondary} onClick={loadAll}>
             <RefreshCw size={15} /> Refresh
+          </button>
+          <button
+            style={btnSecondary}
+            onClick={() => {
+              setBulkError(null);
+              setBulkZipFiles([]);
+              setBulkReadmeFile(null);
+              setShowBulkZipModal(true);
+            }}
+          >
+            <FileArchive size={15} /> Bulk Upload .zip Questions
           </button>
           <button style={btnSecondary} onClick={openNewProblem}>
             <Plus size={15} /> New Coding Problem
@@ -1918,124 +1939,398 @@ export function SkiltrixCodingAssessmentsPage() {
 
       {/* Assessment Editor Modal */}
       {showAsmtForm && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--modal-overlay)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem' }}>
-          <form onSubmit={saveAssessment} style={{ ...cardStyle, width: '100%', maxWidth: '820px', maxHeight: '90vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1.15rem', fontWeight: 800 }}>
-                {editingAsmtId ? 'Edit Assessment' : 'Create Coding Assessment'}
-              </h2>
-              <button type="button" style={btnSecondary} onClick={() => setShowAsmtForm(false)}><X size={16} /></button>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: '0.6rem' }}>
-              <input required placeholder="Assessment Title" value={asmtForm.title} onChange={(e) => setAsmtForm({ ...asmtForm, title: e.target.value })} />
-              <select value={asmtForm.assessment_type} onChange={(e) => setAsmtForm({ ...asmtForm, assessment_type: e.target.value as any })}>
-                <option value="coding">Coding Assessment</option>
-                <option value="technical">Technical Assessment</option>
-                <option value="mcq">MCQ Assessment</option>
-                <option value="company">Company-Specific</option>
-              </select>
-              <select value={asmtForm.difficulty} onChange={(e) => setAsmtForm({ ...asmtForm, difficulty: e.target.value as any })}>
-                <option value="Easy">Easy</option>
-                <option value="Medium">Medium</option>
-                <option value="Hard">Hard</option>
-              </select>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '0.6rem' }}>
-              <input type="number" placeholder="Duration (mins)" value={asmtForm.duration_minutes} onChange={(e) => setAsmtForm({ ...asmtForm, duration_minutes: Number(e.target.value) })} />
-              <input type="number" placeholder="Total Marks" value={asmtForm.total_marks} onChange={(e) => setAsmtForm({ ...asmtForm, total_marks: Number(e.target.value) })} />
-              <input type="number" placeholder="Pass %" value={asmtForm.pass_percentage} onChange={(e) => setAsmtForm({ ...asmtForm, pass_percentage: Number(e.target.value) })} />
-              <select value={asmtForm.assignment_mode} onChange={(e) => setAsmtForm({ ...asmtForm, assignment_mode: e.target.value as any })}>
-                <option value="public">Open to All Students</option>
-                <option value="assigned">Assigned Batches/Students</option>
-              </select>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'var(--modal-overlay)',
+            backdropFilter: 'blur(4px)',
+            zIndex: 1000,
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+            padding: '1rem',
+          }}
+        >
+          <form
+            onSubmit={saveAssessment}
+            style={{
+              ...cardStyle,
+              width: '100%',
+              maxWidth: '880px',
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '1rem',
+              padding: '1.5rem',
+              borderRadius: '14px',
+              boxShadow: '0 24px 60px rgba(0, 0, 0, 0.55)',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                paddingBottom: '0.85rem',
+                borderBottom: '1px solid var(--border-color)',
+              }}
+            >
               <div>
-                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Schedule Start</label>
-                <input type="datetime-local" style={{ width: '100%' }} value={asmtForm.start_time} onChange={(e) => setAsmtForm({ ...asmtForm, start_time: e.target.value })} />
+                <h2 style={{ fontSize: '1.2rem', fontWeight: 800, margin: 0 }}>
+                  {editingAsmtId ? 'Edit Assessment' : 'Create Coding Assessment'}
+                </h2>
+                <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  Configure assessment metadata, schedule, proctoring rules, and attached coding problems.
+                </p>
               </div>
-              <div>
-                <label style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Schedule End</label>
-                <input type="datetime-local" style={{ width: '100%' }} value={asmtForm.end_time} onChange={(e) => setAsmtForm({ ...asmtForm, end_time: e.target.value })} />
-              </div>
+              <button type="button" style={btnSecondary} onClick={() => setShowAsmtForm(false)} title="Close">
+                <X size={16} />
+              </button>
             </div>
 
-            <textarea rows={2} placeholder="Assessment description & overview..." value={asmtForm.description} onChange={(e) => setAsmtForm({ ...asmtForm, description: e.target.value })} />
-            <textarea rows={2} placeholder="Pre-test candidate instructions shown before starting timer..." value={asmtForm.instructions} onChange={(e) => setAsmtForm({ ...asmtForm, instructions: e.target.value })} />
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
-              <span style={{ fontWeight: 700, fontSize: '0.82rem' }}>Allowed Languages:</span>
-              {ALL_LANGUAGES.map((l) => (
-                <label key={l.id} style={{ display: 'flex', gap: '0.35rem', fontSize: '0.82rem' }}>
-                  <input
-                    type="checkbox"
-                    checked={asmtForm.supported_languages.includes(l.id)}
-                    onChange={(e) =>
-                      setAsmtForm((prev) => ({
-                        ...prev,
-                        supported_languages: e.target.checked
-                          ? [...prev.supported_languages, l.id]
-                          : prev.supported_languages.filter((x) => x !== l.id),
-                      }))
-                    }
-                  />
-                  {l.label}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Assessment Title <span style={{ color: 'var(--danger)' }}>*</span>
                 </label>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem', fontSize: '0.82rem' }}>
-              <label style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                <input type="checkbox" checked={asmtForm.proctoring_enabled} onChange={(e) => setAsmtForm({ ...asmtForm, proctoring_enabled: e.target.checked })} />
-                <Shield size={14} /> Proctoring Enabled
-              </label>
-              <label style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                <input type="checkbox" checked={asmtForm.require_fullscreen} onChange={(e) => setAsmtForm({ ...asmtForm, require_fullscreen: e.target.checked })} />
-                Require Fullscreen
-              </label>
-              <label style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                <input type="checkbox" checked={asmtForm.show_results_immediately} onChange={(e) => setAsmtForm({ ...asmtForm, show_results_immediately: e.target.checked })} />
-                Show Results Immediately
-              </label>
-              <label style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
-                <input type="checkbox" checked={asmtForm.negative_marking} onChange={(e) => setAsmtForm({ ...asmtForm, negative_marking: e.target.checked })} />
-                Negative Marking ({asmtForm.negative_marking_percentage}%)
-              </label>
-            </div>
-
-            <div>
-              <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: '0.4rem' }}>
-                Attach Coding Problems ({asmtForm.selectedProblems.length} selected)
+                <input
+                  required
+                  style={{ width: '100%' }}
+                  placeholder="e.g. Data Structures & Algorithms Mock"
+                  value={asmtForm.title}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, title: e.target.value })}
+                />
               </div>
-              <div style={{ maxHeight: '180px', overflowY: 'auto', border: '1px solid var(--border-color)', borderRadius: '8px', padding: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Assessment Type
+                </label>
+                <select
+                  style={{ width: '100%' }}
+                  value={asmtForm.assessment_type}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, assessment_type: e.target.value as any })}
+                >
+                  <option value="coding">Coding Assessment</option>
+                  <option value="technical">Technical Assessment</option>
+                  <option value="mcq">MCQ Assessment</option>
+                  <option value="company">Company-Specific</option>
+                </select>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Difficulty Level
+                </label>
+                <select
+                  style={{ width: '100%' }}
+                  value={asmtForm.difficulty}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, difficulty: e.target.value as any })}
+                >
+                  <option value="Easy">Easy</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Hard">Hard</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(165px, 1fr))', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Duration (Minutes)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  style={{ width: '100%' }}
+                  placeholder="90"
+                  value={asmtForm.duration_minutes}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, duration_minutes: Number(e.target.value) })}
+                />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Total Marks
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  style={{ width: '100%' }}
+                  placeholder="100"
+                  value={asmtForm.total_marks}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, total_marks: Number(e.target.value) })}
+                />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Pass Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  style={{ width: '100%' }}
+                  placeholder="60"
+                  value={asmtForm.pass_percentage}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, pass_percentage: Number(e.target.value) })}
+                />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Assignment Mode
+                </label>
+                <select
+                  style={{ width: '100%' }}
+                  value={asmtForm.assignment_mode}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, assignment_mode: e.target.value as any })}
+                >
+                  <option value="public">Open to All Students</option>
+                  <option value="assigned">Assigned Batches/Students</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Schedule Start
+                </label>
+                <input
+                  type="datetime-local"
+                  style={{ width: '100%' }}
+                  value={asmtForm.start_time}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, start_time: e.target.value })}
+                />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  Schedule End
+                </label>
+                <input
+                  type="datetime-local"
+                  style={{ width: '100%' }}
+                  value={asmtForm.end_time}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, end_time: e.target.value })}
+                />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                Assessment Description &amp; Overview
+              </label>
+              <textarea
+                rows={2}
+                style={{ width: '100%', resize: 'vertical' }}
+                placeholder="Describe what topics and skills this assessment covers..."
+                value={asmtForm.description}
+                onChange={(e) => setAsmtForm({ ...asmtForm, description: e.target.value })}
+              />
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem' }}>
+              <label style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                Pre-Test Candidate Instructions
+              </label>
+              <textarea
+                rows={2}
+                style={{ width: '100%', resize: 'vertical' }}
+                placeholder="Instructions shown to candidates before starting the timer..."
+                value={asmtForm.instructions}
+                onChange={(e) => setAsmtForm({ ...asmtForm, instructions: e.target.value })}
+              />
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.5rem',
+                padding: '0.85rem',
+                borderRadius: '10px',
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid var(--border-color)',
+              }}
+            >
+              <span style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-main)' }}>
+                Allowed Programming Languages
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem' }}>
+                {ALL_LANGUAGES.map((l) => {
+                  const checked = asmtForm.supported_languages.includes(l.id);
+                  return (
+                    <label
+                      key={l.id}
+                      style={{
+                        display: 'inline-flex',
+                        gap: '0.4rem',
+                        alignItems: 'center',
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        padding: '0.35rem 0.7rem',
+                        borderRadius: '999px',
+                        cursor: 'pointer',
+                        border: checked ? '1px solid var(--primary)' : '1px solid var(--border-color)',
+                        background: checked ? 'rgba(26, 86, 219, 0.16)' : 'transparent',
+                        color: checked ? '#93c5fd' : 'var(--text-muted)',
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) =>
+                          setAsmtForm((prev) => ({
+                            ...prev,
+                            supported_languages: e.target.checked
+                              ? [...prev.supported_languages, l.id]
+                              : prev.supported_languages.filter((x) => x !== l.id),
+                          }))
+                        }
+                      />
+                      {l.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                gap: '0.65rem',
+                padding: '0.85rem',
+                borderRadius: '10px',
+                background: 'rgba(255, 255, 255, 0.02)',
+                border: '1px solid var(--border-color)',
+                fontSize: '0.82rem',
+              }}
+            >
+              <label style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={asmtForm.proctoring_enabled}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, proctoring_enabled: e.target.checked })}
+                />
+                <Shield size={14} color="var(--accent-soft, #60a5fa)" />
+                <span>Proctoring Enabled</span>
+              </label>
+              <label style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={asmtForm.require_fullscreen}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, require_fullscreen: e.target.checked })}
+                />
+                <span>Require Fullscreen</span>
+              </label>
+              <label style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={asmtForm.show_results_immediately}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, show_results_immediately: e.target.checked })}
+                />
+                <span>Show Results Immediately</span>
+              </label>
+              <label style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={asmtForm.negative_marking}
+                  onChange={(e) => setAsmtForm({ ...asmtForm, negative_marking: e.target.checked })}
+                />
+                <span>Negative Marking ({asmtForm.negative_marking_percentage}%)</span>
+              </label>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--text-main)' }}>
+                  Attach Coding Problems
+                </label>
+                <span style={{ fontSize: '0.78rem', color: 'var(--accent-soft, #60a5fa)', fontWeight: 600 }}>
+                  {asmtForm.selectedProblems.length} selected
+                </span>
+              </div>
+              <div
+                style={{
+                  maxHeight: '200px',
+                  overflowY: 'auto',
+                  border: '1px solid var(--border-color)',
+                  borderRadius: '10px',
+                  padding: '0.5rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.4rem',
+                  background: 'var(--input-bg)',
+                }}
+              >
                 {problems.map((p) => {
                   const sel = asmtForm.selectedProblems.find((x) => x.problem_id === p.problem_id);
                   return (
-                    <div key={p.problem_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.83rem' }}>
-                      <label style={{ display: 'flex', gap: '0.45rem', alignItems: 'center' }}>
-                        <input type="checkbox" checked={Boolean(sel)} onChange={() => toggleProblemInAsmt(p.problem_id, p.points || 100)} />
-                        <span>
-                          {p.title} ({p.difficulty})
-                          {p.question_type === 'django_debug' ? ' • [Django]' : ''}
+                    <div
+                      key={p.problem_id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.75rem',
+                        fontSize: '0.83rem',
+                        padding: '0.45rem 0.65rem',
+                        borderRadius: '8px',
+                        background: sel ? 'rgba(26, 86, 219, 0.12)' : 'transparent',
+                        border: sel ? '1px solid rgba(96, 165, 250, 0.35)' : '1px solid transparent',
+                      }}
+                    >
+                      <label style={{ display: 'flex', gap: '0.55rem', alignItems: 'center', cursor: 'pointer', flex: 1 }}>
+                        <input
+                          type="checkbox"
+                          checked={Boolean(sel)}
+                          onChange={() => toggleProblemInAsmt(p.problem_id, p.points || 100)}
+                        />
+                        <span style={{ fontWeight: sel ? 600 : 400 }}>{p.title}</span>
+                        <span
+                          style={{
+                            fontSize: '0.72rem',
+                            padding: '1px 7px',
+                            borderRadius: '999px',
+                            border: '1px solid var(--border-color)',
+                            color: 'var(--text-muted)',
+                          }}
+                        >
+                          {p.difficulty}
                         </span>
+                        {p.question_type === 'django_debug' && (
+                          <span
+                            style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              padding: '1px 7px',
+                              borderRadius: '999px',
+                              background: 'rgba(16, 185, 129, 0.15)',
+                              color: '#34d399',
+                            }}
+                          >
+                            Django
+                          </span>
+                        )}
                       </label>
                       {sel && (
-                        <input
-                          type="number"
-                          style={{ width: '80px', padding: '0.25rem 0.5rem' }}
-                          value={sel.marks}
-                          onChange={(e) =>
-                            setAsmtForm((prev) => ({
-                              ...prev,
-                              selectedProblems: prev.selectedProblems.map((sp) =>
-                                sp.problem_id === p.problem_id ? { ...sp, marks: Number(e.target.value) } : sp
-                              ),
-                            }))
-                          }
-                        />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
+                          <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>Marks:</span>
+                          <input
+                            type="number"
+                            min={1}
+                            style={{ width: '78px', padding: '0.28rem 0.5rem' }}
+                            value={sel.marks}
+                            onChange={(e) =>
+                              setAsmtForm((prev) => ({
+                                ...prev,
+                                selectedProblems: prev.selectedProblems.map((sp) =>
+                                  sp.problem_id === p.problem_id ? { ...sp, marks: Number(e.target.value) } : sp
+                                ),
+                              }))
+                            }
+                          />
+                        </div>
                       )}
                     </div>
                   );
@@ -2043,9 +2338,21 @@ export function SkiltrixCodingAssessmentsPage() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem' }}>
-              <button type="button" style={btnSecondary} onClick={() => setShowAsmtForm(false)}>Cancel</button>
-              <button type="submit" style={btnPrimary}>Save Assessment</button>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '0.65rem',
+                paddingTop: '0.85rem',
+                borderTop: '1px solid var(--border-color)',
+              }}
+            >
+              <button type="button" style={btnSecondary} onClick={() => setShowAsmtForm(false)}>
+                Cancel
+              </button>
+              <button type="submit" style={btnPrimary}>
+                Save Assessment
+              </button>
             </div>
           </form>
         </div>
@@ -2166,6 +2473,176 @@ export function SkiltrixCodingAssessmentsPage() {
               <button style={btnSecondary} onClick={() => setInspectAttempt(null)}><X size={16} /></button>
             </div>
             <AttemptAnswersPanel attempt={inspectAttempt} />
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Upload .zip Questions Modal */}
+      {showBulkZipModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'var(--modal-overlay)', zIndex: 1000, display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1rem' }}>
+          <div style={{ ...cardStyle, width: '100%', maxWidth: '640px', maxHeight: '88vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.9rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                  <FileArchive size={18} color="var(--primary)" /> Bulk Upload .zip Questions to SkilTrix
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                  Each uploaded <code>.zip</code> file automatically creates a SkilTrix Coding Question with the selected question type.
+                </p>
+              </div>
+              <button style={btnSecondary} onClick={() => setShowBulkZipModal(false)}><X size={16} /></button>
+            </div>
+
+            {bulkError && (
+              <div style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', background: 'rgba(220,38,38,0.12)', color: '#dc2626', fontSize: '0.84rem', fontWeight: 600 }}>
+                {bulkError}
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>Question Type *</label>
+                <select
+                  className="form-select"
+                  value={bulkQuestionType}
+                  onChange={(e) => {
+                    const val = e.target.value as 'django_debug' | 'debugging' | 'algorithmic' | 'sql';
+                    setBulkQuestionType(val);
+                    if (val === 'algorithmic') setBulkCategory('DSA');
+                    else if (val === 'sql') setBulkCategory('SQL');
+                    else setBulkCategory('Backend Debugging');
+                  }}
+                >
+                  <option value="django_debug">Django Project Debugging (.zip)</option>
+                  <option value="debugging">Backend &amp; Code Debugging</option>
+                  <option value="algorithmic">Algorithmic / DSA Problem</option>
+                  <option value="sql">SQL Query Assessment</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>Difficulty</label>
+                <select
+                  className="form-select"
+                  value={bulkDifficulty}
+                  onChange={(e) => setBulkDifficulty(e.target.value as 'Easy' | 'Medium' | 'Hard')}
+                >
+                  <option value="Easy">Easy</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Hard">Hard</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>Category</label>
+                <input
+                  className="form-input"
+                  value={bulkCategory}
+                  onChange={(e) => setBulkCategory(e.target.value)}
+                  placeholder="e.g. Backend Debugging, DSA"
+                />
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>Points per Question</label>
+                <input
+                  type="number"
+                  min={1}
+                  className="form-input"
+                  value={bulkPoints}
+                  onChange={(e) => setBulkPoints(Number(e.target.value) || 100)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>
+                Attach to Assessment (Optional)
+              </label>
+              <select
+                className="form-select"
+                value={bulkAssessmentId}
+                onChange={(e) => setBulkAssessmentId(e.target.value)}
+              >
+                <option value="">— Add to Problem Bank only —</option>
+                {assessments.map((a) => (
+                  <option key={a.assessment_id} value={a.assessment_id}>
+                    {a.title} ({a.assessment_id})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>
+                Select .zip Files (Multiple Supported) *
+              </label>
+              <input
+                type="file"
+                accept=".zip,application/zip"
+                multiple
+                className="form-input"
+                onChange={(e) => {
+                  const picked = e.target.files ? Array.from(e.target.files) : [];
+                  setBulkZipFiles(picked);
+                }}
+              />
+              {bulkZipFiles.length > 0 && (
+                <div style={{ marginTop: '0.45rem', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  Selected {bulkZipFiles.length} file(s): {bulkZipFiles.map((f) => f.name).join(', ')}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.25rem' }}>
+                Optional Fallback README.md (if not inside .zip)
+              </label>
+              <input
+                type="file"
+                accept=".md,.txt"
+                className="form-input"
+                onChange={(e) => setBulkReadmeFile(e.target.files?.[0] || null)}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '0.35rem' }}>
+              <button type="button" style={btnSecondary} onClick={() => setShowBulkZipModal(false)} disabled={bulkUploading}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                style={btnPrimary}
+                disabled={bulkUploading || bulkZipFiles.length === 0}
+                onClick={async () => {
+                  if (bulkZipFiles.length === 0) return;
+                  setBulkUploading(true);
+                  setBulkError(null);
+                  try {
+                    const res = await codingAdminApi.bulkUploadProblemZips({
+                      files: bulkZipFiles,
+                      readme: bulkReadmeFile,
+                      question_type: bulkQuestionType,
+                      difficulty: bulkDifficulty,
+                      category: bulkCategory,
+                      points: bulkPoints,
+                      assessment_id: bulkAssessmentId || undefined,
+                    });
+                    await loadAll();
+                    setTab('problems');
+                    setShowBulkZipModal(false);
+                    const errNote = res.error_count > 0 ? ` (${res.error_count} failed)` : '';
+                    setBanner({
+                      type: res.error_count > 0 && res.created_count === 0 ? 'err' : 'ok',
+                      text: `Added ${res.created_count} ${bulkQuestionType} question(s) to SkilTrix${res.assessment_id ? ` and attached to ${res.assessment_id}` : ''}${errNote}.`,
+                    });
+                  } catch (err: any) {
+                    setBulkError(err.message || 'Bulk upload failed.');
+                  } finally {
+                    setBulkUploading(false);
+                  }
+                }}
+              >
+                <Upload size={14} /> {bulkUploading ? 'Uploading...' : `Upload ${bulkZipFiles.length || ''} .zip Question(s)`}
+              </button>
+            </div>
           </div>
         </div>
       )}

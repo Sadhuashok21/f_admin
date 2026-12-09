@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, MapPin, Calendar, ExternalLink, RefreshCw, Loader2 } from 'lucide-react';
+import { Plus, Trash2, MapPin, Calendar, ExternalLink, RefreshCw, Loader2, Edit } from 'lucide-react';
 import { api } from '../../services/api';
 import { Internship, Company } from '../../types';
 import { Modal } from '../../components/common/Modal';
@@ -9,6 +9,7 @@ export const SkiltrixInternshipsPage: React.FC = () => {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   // Form states
   const [name, setName] = useState('');
@@ -20,6 +21,7 @@ export const SkiltrixInternshipsPage: React.FC = () => {
   const [applyLink, setApplyLink] = useState('');
   const [deadline, setDeadline] = useState('');
   const [description, setDescription] = useState('');
+  const [status, setStatus] = useState<'active' | 'inactive'>('active');
 
   const fetchData = async () => {
     setLoading(true);
@@ -62,7 +64,37 @@ export const SkiltrixInternshipsPage: React.FC = () => {
     }
   };
 
-  const handleAddInternship = async (e: React.FormEvent) => {
+  const openCreateModal = () => {
+    setEditingId(null);
+    setName('');
+    setCompanyId(companies[0]?.company_id || '');
+    setType('remote');
+    setPaid(0);
+    setPrice(undefined);
+    setLocation('');
+    setApplyLink('');
+    setDeadline('');
+    setDescription('');
+    setStatus('active');
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (intern: Internship) => {
+    setEditingId(intern.internship_id);
+    setName(intern.name || '');
+    setCompanyId(intern.company_id || (intern.company as any)?.company_id || companies[0]?.company_id || '');
+    setType((intern.type as 'remote' | 'offline' | 'hybrid') || 'remote');
+    setPaid(intern.paid === 1 ? 1 : 0);
+    setPrice(intern.price);
+    setLocation(intern.location || '');
+    setApplyLink(intern.apply_link || '');
+    setDeadline(intern.deadline || '');
+    setDescription(intern.description || '');
+    setStatus(intern.status === 'inactive' ? 'inactive' : 'active');
+    setIsModalOpen(true);
+  };
+
+  const handleSaveInternship = async (e: React.FormEvent) => {
     e.preventDefault();
     setActionLoading(true);
     const selectedComp = companies.find(c => c.company_id === companyId) || {
@@ -71,31 +103,46 @@ export const SkiltrixInternshipsPage: React.FC = () => {
     };
 
     try {
-      const created = await api.createInternship({
-        name,
-        company_id: companyId,
-        company: selectedComp,
-        type,
-        paid,
-        price: paid === 1 ? Number(price) : undefined,
-        location,
-        apply_link: applyLink,
-        description,
-        deadline,
-        status: 'active'
-      });
+      if (editingId) {
+        await api.updateInternship(editingId, {
+          name,
+          company_id: companyId,
+          is_paid: paid,
+          type,
+          price: paid === 1 ? Number(price) : undefined,
+          location,
+          apply_link: applyLink,
+          description,
+          deadline,
+          status
+        } as any);
+        await fetchData();
+      } else {
+        const created = await api.createInternship({
+          name,
+          company_id: companyId,
+          company: selectedComp,
+          type,
+          paid,
+          price: paid === 1 ? Number(price) : undefined,
+          location,
+          apply_link: applyLink,
+          description,
+          deadline,
+          status: 'active'
+        });
+        setInternships(prev => [created, ...prev]);
+      }
 
-      setInternships(prev => [created, ...prev]);
       setIsModalOpen(false);
-
-      // Reset Form
+      setEditingId(null);
       setName('');
       setLocation('');
       setApplyLink('');
       setDescription('');
       setPrice(undefined);
     } catch (err) {
-      console.error('Failed to publish internship:', err);
+      console.error('Failed to save internship:', err);
     } finally {
       setActionLoading(false);
     }
@@ -113,7 +160,7 @@ export const SkiltrixInternshipsPage: React.FC = () => {
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
           </button>
-          <button className="btn btn-primary btn-sm" onClick={() => setIsModalOpen(true)}>
+          <button className="btn btn-primary btn-sm" onClick={openCreateModal}>
             <Plus size={16} />
             <span>Add Internship</span>
           </button>
@@ -214,6 +261,14 @@ export const SkiltrixInternshipsPage: React.FC = () => {
 
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          className="action-btn"
+                          onClick={() => openEditModal(intern)}
+                          title="Edit Internship"
+                        >
+                          <Edit size={16} />
+                        </button>
                         {intern.apply_link && (
                           <a
                             href={intern.apply_link}
@@ -242,9 +297,16 @@ export const SkiltrixInternshipsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Add Internship Modal matching backend form */}
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="Upload New Internship">
-        <form onSubmit={handleAddInternship}>
+      {/* Add / Edit Internship Modal */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingId(null);
+        }}
+        title={editingId ? 'Edit Internship' : 'Upload New Internship'}
+      >
+        <form onSubmit={handleSaveInternship}>
           <div className="form-group">
             <label className="form-label" htmlFor="intern_name">
               Internship Name <span className="star">*</span>
@@ -393,13 +455,45 @@ export const SkiltrixInternshipsPage: React.FC = () => {
             />
           </div>
 
+          {editingId && (
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_status">
+                Status
+              </label>
+              <select
+                id="intern_status"
+                className="form-select"
+                value={status}
+                onChange={e => setStatus(e.target.value as 'active' | 'inactive')}
+              >
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
+            </div>
+          )}
+
           <div style={{ marginTop: '1.5rem', display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
-            <button type="button" className="btn btn-secondary" onClick={() => setIsModalOpen(false)}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                setIsModalOpen(false);
+                setEditingId(null);
+              }}
+            >
               Cancel
             </button>
             <button type="submit" className="btn btn-primary" disabled={actionLoading}>
               {actionLoading ? <Loader2 size={16} className="animate-spin" /> : null}
-              <span>{actionLoading ? 'Publishing...' : 'Publish Internship'}</span>
+              <span>
+                {actionLoading
+                  ? editingId
+                    ? 'Saving...'
+                    : 'Publishing...'
+                  : editingId
+                  ? 'Save Changes'
+                  : 'Publish Internship'}
+              </span>
             </button>
           </div>
         </form>

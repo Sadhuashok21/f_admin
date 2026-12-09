@@ -199,7 +199,7 @@
   background: var(--primary);
   color: #ffffff;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+  box-shadow: 0 4px 12px var(--primary-glow);
 }
 
 .sidebar_icons_name {
@@ -215,6 +215,7 @@
 /* Main Content Area */
 .main-wrapper {
   flex: 1;
+  min-width: 0;
   margin-top: var(--header-height);
   margin-left: var(--sidebar-width);
   min-height: calc(100vh - var(--header-height));
@@ -460,7 +461,7 @@ body.dark .custom-table tbody tr:hover {
 
 .btn-primary:hover {
   background: var(--primary-hover);
-  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 4px 10px var(--primary-glow);
 }
 
 .btn-secondary {
@@ -557,7 +558,7 @@ body.dark .action-btn:hover {
 .form-select:focus,
 .form-textarea:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 0 0 3px var(--primary-glow);
 }
 
 .form-textarea {
@@ -1031,9 +1032,9 @@ body.dark .dropdown-item:hover {
 }
 
 .blogger-mode-pill button.active {
-  background: #2563eb;
+  background: var(--primary);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.4);
+  box-shadow: 0 2px 8px var(--primary-glow);
 }
 
 .blogger-mode-pill button:hover:not(.active) {
@@ -1083,71 +1084,77 @@ body.dark .dropdown-item:hover {
   width: 100% !important;
 }
 
-/* Custom CKEditor Toolbar Matching media_1794153062835_1fc2fdf8.png */
+/* Sleek Modern CKEditor Toolbar (Obsidian + Logo Blue) */
 .blogger-ckeditor-canvas .ck.ck-toolbar {
-  background: #0b1120 !important;
-  border: 1px solid #1e293b !important;
-  border-radius: 10px 10px 0 0 !important;
-  padding: 6px 12px !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+  background: rgba(18, 18, 22, 0.96) !important;
+  backdrop-filter: blur(12px);
+  border: 1px solid #27272a !important;
+  border-radius: 14px 14px 0 0 !important;
+  padding: 8px 14px !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
   position: sticky !important;
   top: 0 !important;
   z-index: 20 !important;
-  gap: 2px !important;
+  gap: 3px !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-toolbar .ck-toolbar__separator {
-  background: #334155 !important;
+  background: #27272a !important;
   height: 20px !important;
   margin: 0 6px !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-button {
-  color: #94a3b8 !important;
-  border-radius: 6px !important;
-  padding: 4px 6px !important;
+  color: #a1a1aa !important;
+  border-radius: 8px !important;
+  padding: 5px 7px !important;
+  transition: all 0.15s ease !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-button:hover:not(.ck-disabled) {
-  background: #1e293b !important;
-  color: #f8fafc !important;
+  background: #27272a !important;
+  color: #fafafa !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-button.ck-on {
-  background: #2563eb !important;
+  background: var(--primary) !important;
   color: #ffffff !important;
+  box-shadow: 0 2px 8px var(--primary-glow) !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-dropdown .ck-dropdown__button {
-  background: #1e293b !important;
-  color: #e2e8f0 !important;
-  border: 1px solid #334155 !important;
-  border-radius: 6px !important;
-  padding: 3px 10px !important;
+  background: #18181b !important;
+  color: #e4e4e7 !important;
+  border: 1px solid #27272a !important;
+  border-radius: 8px !important;
+  padding: 4px 10px !important;
   font-size: 13px !important;
   font-weight: 500 !important;
+  transition: all 0.15s ease !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-dropdown .ck-dropdown__button:hover {
-  background: #334155 !important;
+  background: #27272a !important;
+  border-color: #3f3f46 !important;
   color: #ffffff !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-dropdown .ck-dropdown__panel {
-  background: #0f172a !important;
-  border: 1px solid #334155 !important;
-  border-radius: 8px !important;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6) !important;
+  background: #121216 !important;
+  border: 1px solid #27272a !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65) !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-list__item .ck-button {
-  color: #cbd5e1 !important;
+  color: #d4d4d8 !important;
   padding: 6px 12px !important;
+  border-radius: 6px !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-list__item .ck-button:hover {
-  background: #1e293b !important;
-  color: #38bdf8 !important;
+  background: #27272a !important;
+  color: #60a5fa !important;
 }
 
 /* Full Blank Screen Content Canvas */
@@ -1161,16 +1168,38 @@ body.dark .dropdown-item:hover {
 .blogger-ckeditor-canvas.canvas-dark .ck.ck-content {
   flex: 1 !important;
   min-height: calc(100vh - 220px) !important;
-  background: #090e1a !important;
-  color: #f1f5f9;
-  border: 1px solid #1e293b !important;
+  background: #0c0c0f !important;
+  color: #f4f4f5;
+  border: 1px solid #27272a !important;
   border-top: none !important;
-  border-radius: 0 0 10px 10px !important;
-  padding: 36px 44px !important;
-  font-size: 16px !important;
+  border-radius: 0 0 14px 14px !important;
+  padding: 40px 52px !important;
+  font-size: 15.5px !important;
   line-height: 1.75 !important;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4) !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.4) !important;
   outline: none !important;
+  transition: border-color 0.2s ease !important;
+}
+
+.blogger-ckeditor-canvas.canvas-dark .ck.ck-content.ck-focused {
+  border-color: rgba(26, 86, 219, 0.45) !important;
+}
+
+.blogger-ckeditor-canvas.canvas-dark .ck.ck-dropdown__panel,
+.blogger-ckeditor-canvas.canvas-dark .ck.ck-list {
+  background: #0f172a !important;
+  border-color: #334155 !important;
+}
+
+.blogger-ckeditor-canvas.canvas-dark .ck.ck-list__item .ck-button {
+  background: transparent !important;
+  color: #e2e8f0 !important;
+}
+
+.blogger-ckeditor-canvas.canvas-dark .ck.ck-list__item .ck-button:hover,
+.blogger-ckeditor-canvas.canvas-dark .ck.ck-list__item .ck-button.ck-on {
+  background: #1e293b !important;
+  color: #60a5fa !important;
 }
 
 /* Light / Classic Document Canvas */
@@ -1196,6 +1225,60 @@ body.dark .dropdown-item:hover {
   margin: 20px 0 !important;
 }
 
+.blogger-ckeditor-canvas .ck.ck-content .ck-multi-cursor-match {
+  background: rgba(26, 86, 219, 0.32) !important;
+  outline: 1px solid #60a5fa !important;
+  border-radius: 2px;
+}
+
+/* Live Automatic Syntax Highlighting inside CKEditor Code Blocks & Modal Blocks */
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-comment,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-prolog,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-doctype,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-cdata,
+.blogger-ckeditor-canvas .ck.ck-content .token.comment { color: #6a9955 !important; font-style: italic; background: transparent !important; }
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-punctuation,
+.blogger-ckeditor-canvas .ck.ck-content .token.punctuation { color: #94a3b8 !important; background: transparent !important; }
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-property,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-tag,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-boolean,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-number,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-constant,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-symbol,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-deleted,
+.blogger-ckeditor-canvas .ck.ck-content .token.property,
+.blogger-ckeditor-canvas .ck.ck-content .token.tag,
+.blogger-ckeditor-canvas .ck.ck-content .token.boolean,
+.blogger-ckeditor-canvas .ck.ck-content .token.number,
+.blogger-ckeditor-canvas .ck.ck-content .token.constant { color: #f97316 !important; background: transparent !important; }
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-selector,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-attr-name,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-string,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-char,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-builtin,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-inserted,
+.blogger-ckeditor-canvas .ck.ck-content .token.attr-name,
+.blogger-ckeditor-canvas .ck.ck-content .token.string,
+.blogger-ckeditor-canvas .ck.ck-content .token.builtin { color: #4ade80 !important; background: transparent !important; }
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-operator,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-entity,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-url,
+.blogger-ckeditor-canvas .ck.ck-content .token.operator { color: #38bdf8 !important; background: transparent !important; }
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-atrule,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-attr-value,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-keyword,
+.blogger-ckeditor-canvas .ck.ck-content .token.atrule,
+.blogger-ckeditor-canvas .ck.ck-content .token.attr-value,
+.blogger-ckeditor-canvas .ck.ck-content .token.keyword { color: #c084fc !important; font-weight: 600; background: transparent !important; }
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-function,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-class-name,
+.blogger-ckeditor-canvas .ck.ck-content .token.function,
+.blogger-ckeditor-canvas .ck.ck-content .token.class-name { color: #60a5fa !important; background: transparent !important; }
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-regex,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-important,
+.blogger-ckeditor-canvas .ck.ck-content .ck-syntax-variable,
+.blogger-ckeditor-canvas .ck.ck-content .token.variable { color: #facc15 !important; background: transparent !important; }
+
 .blogger-ckeditor-canvas .ck.ck-content .cms-code-block pre {
   background: transparent !important;
   border: none !important;
@@ -1204,9 +1287,35 @@ body.dark .dropdown-item:hover {
   margin: 0 !important;
   flex: 1 !important;
   box-shadow: none !important;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace !important;
+  font-family: 'Aptos Mono', 'Aptos', 'JetBrains Mono', 'Fira Code', monospace !important;
   font-size: 14px !important;
   line-height: 1.6 !important;
+}
+
+.blogger-ckeditor-canvas.canvas-dark .ck.ck-content pre:not(.cms-code-block pre) {
+  background: #070a10 !important;
+  color: #e4e4e7 !important;
+  border: 1px solid #27272a !important;
+  border-radius: 12px !important;
+  padding: 18px 22px !important;
+  max-height: 460px !important;
+  overflow-y: auto !important;
+  font-family: 'JetBrains Mono', 'Fira Code', Consolas, monospace !important;
+  font-size: 13.5px !important;
+  line-height: 1.6 !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+.blogger-ckeditor-canvas.canvas-dark .ck.ck-content pre[data-language]::after {
+  background: rgba(26, 86, 219, 0.18) !important;
+  color: #60a5fa !important;
+  border: 1px solid rgba(96, 165, 250, 0.3) !important;
+  border-radius: 6px !important;
+  padding: 2px 8px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  top: 8px !important;
+  right: 10px !important;
 }
 
 .blogger-ckeditor-canvas .ck.ck-content .cms-code-block pre::after {
@@ -1216,7 +1325,7 @@ body.dark .dropdown-item:hover {
 .blogger-ckeditor-canvas .ck.ck-content .cms-code-block .code-line-numbers {
   flex-shrink: 0 !important;
   color: #94a3b8 !important;
-  font-family: 'JetBrains Mono', 'Fira Code', monospace !important;
+  font-family: 'Aptos Mono', 'Aptos', 'JetBrains Mono', 'Fira Code', monospace !important;
   font-size: 14px !important;
   line-height: 1.6 !important;
 }
@@ -1237,7 +1346,7 @@ body.dark .dropdown-item:hover {
   min-height: calc(100vh - 220px) !important;
   background: #030712 !important;
   color: #38bdf8 !important;
-  font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace !important;
+  font-family: 'Aptos Mono', 'Aptos', 'JetBrains Mono', 'Fira Code', 'Courier New', monospace !important;
   font-size: 14px !important;
   line-height: 1.65 !important;
   padding: 24px 32px !important;
@@ -1276,7 +1385,7 @@ body.dark .dropdown-item:hover {
   width: 100%;
   background: #040711;
   color: #e0f2fe;
-  font-family: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+  font-family: 'Aptos Mono', 'Aptos', 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
   font-size: 14px;
   line-height: 1.7;
   padding: 24px 32px;

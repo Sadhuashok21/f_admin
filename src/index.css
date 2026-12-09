@@ -1,30 +1,32 @@
 @import './App.css';
 
 :root {
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
+  --primary: #1a56db;
+  --primary-hover: #1e429f;
+  --primary-glow: rgba(26, 86, 219, 0.32);
+  --accent-soft: #60a5fa;
   --success: #16a34a;
   --warning: #f59e0b;
   --danger: #dc2626;
-  --info: #0284c7;
+  --info: #0ea5e9;
 
-  /* Light Theme */
-  --bg-main: #f8fafc;
+  /* Light Theme (Clean Neutral Zinc) */
+  --bg-main: #f4f4f5;
   --bg-card: #ffffff;
-  --bg-sidebar: #1e293b;
-  --bg-sidebar-hover: #334155;
-  --bg-header: #1e293b;
-  --text-main: #0f172a;
-  --text-muted: #64748b;
-  --text-light: #f8fafc;
-  --border-color: #e2e8f0;
+  --bg-sidebar: #18181b;
+  --bg-sidebar-hover: #27272a;
+  --bg-header: #18181b;
+  --text-main: #09090b;
+  --text-muted: #71717a;
+  --text-light: #fafafa;
+  --border-color: #e4e4e7;
   --input-bg: #ffffff;
-  --modal-overlay: rgba(15, 23, 42, 0.6);
+  --modal-overlay: rgba(9, 9, 11, 0.65);
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
 
-  --font-sans: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --sidebar-width: 250px;
   --header-height: 52px;
 }
@@ -32,17 +34,17 @@
 body.active,
 body.dark,
 html.dark {
-  --bg-main: #0b1120;
-  --bg-card: #1e293b;
-  --bg-sidebar: #0f172a;
-  --bg-sidebar-hover: #1e293b;
-  --bg-header: #0f172a;
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
-  --text-light: #f8fafc;
-  --border-color: #334155;
-  --input-bg: #0f172a;
-  --modal-overlay: rgba(0, 0, 0, 0.75);
+  --bg-main: #09090b;
+  --bg-card: #121215;
+  --bg-sidebar: #0c0c0e;
+  --bg-sidebar-hover: #1c1c21;
+  --bg-header: #0c0c0e;
+  --text-main: #fafafa;
+  --text-muted: #a1a1aa;
+  --text-light: #fafafa;
+  --border-color: #27272a;
+  --input-bg: #141417;
+  --modal-overlay: rgba(0, 0, 0, 0.78);
 }
 
 * {
@@ -93,7 +95,7 @@ input, select, textarea {
 
 input:focus, select:focus, textarea:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 0 0 3px var(--primary-glow);
 }
 
 input[type="submit"] {

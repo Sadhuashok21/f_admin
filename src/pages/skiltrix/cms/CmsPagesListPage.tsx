@@ -41,6 +41,13 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
   const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter);
   const [search, setSearch] = useState<string>('');
 
+  useEffect(() => {
+    const param = searchParams.get('course_id') || '';
+    if (param !== selectedCourseId) {
+      setSelectedCourseId(param);
+    }
+  }, [searchParams]);
+
   const fetchData = async () => {
     setLoading(true);
     try {
