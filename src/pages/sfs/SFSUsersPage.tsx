@@ -1,19 +1,22 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Filter, Trash2, Mail, RefreshCw, Loader2, UserCheck } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Search, Filter, Trash2, Mail, RefreshCw, Loader2 } from 'lucide-react';
 import { api } from '../../services/api';
 import { User } from '../../types';
-import { getStImageUrl } from '../../utils/cdn';
+import { UserAvatar } from '../../components/common/UserAvatar';
+import { PaginationBar } from '../../components/common/PaginationBar';
 
 export const SFSUsersPage: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
 
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const data = await api.getUsers({ app: 'sfs', limit: 100 });
+      const data = await api.getUsers({ app: 'sfs', limit: 5000 });
       setUsers(data || []);
     } catch {
       setUsers([]);
@@ -26,21 +29,30 @@ export const SFSUsersPage: React.FC = () => {
     fetchUsers();
   }, []);
 
-  const filtered = users.filter(u => {
-    const matchesSearch =
-      (u.name && u.name.toLowerCase().includes(search.toLowerCase())) ||
-      (u.email && u.email.toLowerCase().includes(search.toLowerCase()));
-    const matchesRole =
-      roleFilter === 'all' || (u.type && u.type.toLowerCase() === roleFilter.toLowerCase());
-    return matchesSearch && matchesRole;
-  });
+  const filtered = useMemo(() => {
+    return users.filter(u => {
+      const matchesSearch =
+        (u.name && u.name.toLowerCase().includes(search.toLowerCase())) ||
+        (u.email && u.email.toLowerCase().includes(search.toLowerCase()));
+      const matchesRole =
+        roleFilter === 'all' || (u.type && u.type.toLowerCase() === roleFilter.toLowerCase());
+      return matchesSearch && matchesRole;
+    });
+  }, [users, search, roleFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage),
+    [filtered, safePage, itemsPerPage]
+  );
 
   const handleDelete = async (id: string | number) => {
     if (window.confirm('Delete this SFS user account permanently?')) {
       try {
         await api.deleteUser(id);
         setUsers(prev => prev.filter(u => u.id !== id));
-      } catch (err) {
+      } catch {
         alert('Failed to delete user.');
       }
     }
@@ -50,7 +62,7 @@ export const SFSUsersPage: React.FC = () => {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">SFS Community Creators & Users</h1>
+          <h1 className="page-title">SFS Community Creators &amp; Users</h1>
           <p className="page-subtitle">Track blueprint submitters, download activity, and creator clearance</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -70,7 +82,10 @@ export const SFSUsersPage: React.FC = () => {
                 className="form-input"
                 placeholder="Search SFS users by name or email..."
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={e => {
+                  setSearch(e.target.value);
+                  setCurrentPage(1);
+                }}
                 style={{ paddingLeft: '34px' }}
               />
               <Search
@@ -87,7 +102,10 @@ export const SFSUsersPage: React.FC = () => {
               className="form-select"
               style={{ width: '150px' }}
               value={roleFilter}
-              onChange={e => setRoleFilter(e.target.value)}
+              onChange={e => {
+                setRoleFilter(e.target.value);
+                setCurrentPage(1);
+              }}
             >
               <option value="all">All Roles</option>
               <option value="creator">Creator</option>
@@ -118,22 +136,18 @@ export const SFSUsersPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filtered.length === 0 ? (
+                {paginated.length === 0 ? (
                   <tr>
                     <td colSpan={7} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                       No community users found matching your search.
                     </td>
                   </tr>
                 ) : (
-                  filtered.map(u => (
+                  paginated.map(u => (
                     <tr key={u.id}>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <img
-                            src={getStImageUrl(u.profile)}
-                            alt={u.name}
-                            style={{ width: '42px', height: '42px', borderRadius: '50%', objectFit: 'cover' }}
-                          />
+                          <UserAvatar src={u.profile} name={u.name} size={40} />
                           <div>
                             <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{u.name}</div>
                             <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -174,6 +188,16 @@ export const SFSUsersPage: React.FC = () => {
             </table>
           )}
         </div>
+
+        {!loading && filtered.length > 0 && (
+          <PaginationBar
+            currentPage={safePage}
+            totalItems={filtered.length}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            itemLabel="users"
+          />
+        )}
       </div>
     </div>
   );

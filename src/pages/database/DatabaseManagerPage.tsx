@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Database, Table, Plus, Trash2, ArrowLeft, RefreshCw, AlertTriangle, Layers, HardDrive } from 'lucide-react';
+import { Database, Table, Plus, Trash2, ArrowLeft, RefreshCw, AlertTriangle, Layers, HardDrive, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { DatabaseInfo, TableInfo } from '../../types';
 import { Modal } from '../../components/common/Modal';
@@ -11,6 +11,45 @@ export const DatabaseManagerPage: React.FC = () => {
   const [selectedDb, setSelectedDb] = useState<string | null>(null);
   const [isLive, setIsLive] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [tableSearch, setTableSearch] = useState('');
+
+  // Live table data browser state
+  const [selectedTable, setSelectedTable] = useState<string | null>(null);
+  const [tableColumns, setTableColumns] = useState<string[]>([]);
+  const [tableRows, setTableRows] = useState<Array<Record<string, any>>>([]);
+  const [tableTotalRows, setTableTotalRows] = useState(0);
+  const [tablePage, setTablePage] = useState(1);
+  const [rowSearch, setRowSearch] = useState('');
+  const [loadingRows, setLoadingRows] = useState(false);
+  const [rowsError, setRowsError] = useState('');
+
+  const fetchTableRows = async (tableName: string, pageNum = 1, searchStr = rowSearch) => {
+    setSelectedTable(tableName);
+    setTablePage(pageNum);
+    setLoadingRows(true);
+    setRowsError('');
+    try {
+      const res = await api.getDatabaseTableData(tableName, {
+        page: pageNum,
+        limit: 25,
+        search: searchStr.trim() || undefined,
+      });
+      if (res?.status) {
+        setTableColumns(res.columns || []);
+        setTableRows(res.rows || []);
+        setTableTotalRows(res.total || 0);
+      } else {
+        setRowsError(res?.error || `Failed to load rows for ${tableName}`);
+        setTableColumns([]);
+        setTableRows([]);
+        setTableTotalRows(0);
+      }
+    } catch {
+      setRowsError(`Failed to query ${tableName}`);
+    } finally {
+      setLoadingRows(false);
+    }
+  };
 
   const fetchDatabaseInfo = async () => {
     setLoading(true);
@@ -76,21 +115,216 @@ export const DatabaseManagerPage: React.FC = () => {
     setAcceptDelete(false);
   };
 
+  // If a table is selected, render live SQL table data browser
+  if (selectedDb && selectedTable) {
+    const totalTablePages = Math.max(1, Math.ceil(tableTotalRows / 25));
+    return (
+      <div style={{ minWidth: 0, maxWidth: '100%' }}>
+        <div className="page-header">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setSelectedTable(null);
+                setRowSearch('');
+              }}
+            >
+              <ArrowLeft size={16} />
+              <span>Back to Tables</span>
+            </button>
+            <div>
+              <h1 className="page-title" style={{ fontFamily: 'monospace' }}>{selectedTable}</h1>
+              <p className="page-subtitle">
+                Database: {selectedDb} • {tableTotalRows.toLocaleString()} matching rows • {tableColumns.length} columns
+              </p>
+            </div>
+          </div>
+
+          <button
+            className="btn btn-secondary btn-sm"
+            onClick={() => fetchTableRows(selectedTable, tablePage, rowSearch)}
+            disabled={loadingRows}
+          >
+            <RefreshCw size={14} className={loadingRows ? 'animate-spin' : ''} />
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <div className="card" style={{ marginBottom: '1rem', padding: '0.85rem 1rem' }}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              fetchTableRows(selectedTable, 1, rowSearch);
+            }}
+            style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}
+          >
+            <div style={{ position: 'relative', flex: '1 1 240px' }}>
+              <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="text"
+                placeholder={`Search rows in ${selectedTable}...`}
+                value={rowSearch}
+                onChange={(e) => setRowSearch(e.target.value)}
+                style={{ width: '100%', paddingLeft: '32px' }}
+              />
+            </div>
+            <button type="submit" className="btn btn-primary btn-sm">
+              Search
+            </button>
+            {rowSearch && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => {
+                  setRowSearch('');
+                  fetchTableRows(selectedTable, 1, '');
+                }}
+              >
+                Clear
+              </button>
+            )}
+          </form>
+        </div>
+
+        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+          {loadingRows ? (
+            <LoadingSpinner message={`Querying ${selectedTable}...`} />
+          ) : rowsError ? (
+            <div style={{ padding: '2rem', textAlign: 'center', color: '#f87171' }}>{rowsError}</div>
+          ) : (
+            <>
+              <div className="table-responsive" style={{ maxHeight: '62vh' }}>
+                <table className="custom-table" style={{ fontSize: '0.8rem' }}>
+                  <thead>
+                    <tr>
+                      {tableColumns.map((col) => (
+                        <th key={col} style={{ whiteSpace: 'nowrap', fontFamily: 'monospace' }}>
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {tableRows.length === 0 ? (
+                      <tr>
+                        <td colSpan={Math.max(1, tableColumns.length)} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                          No rows found in "{selectedTable}".
+                        </td>
+                      </tr>
+                    ) : (
+                      tableRows.map((row, rIdx) => (
+                        <tr key={rIdx}>
+                          {tableColumns.map((col) => {
+                            const raw = row[col];
+                            const display = raw === null || raw === undefined ? 'NULL' : String(raw);
+                            return (
+                              <td
+                                key={col}
+                                title={display}
+                                style={{
+                                  maxWidth: '260px',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                  fontFamily: 'monospace',
+                                  color: raw === null ? 'var(--text-muted)' : 'var(--text-main)',
+                                  fontStyle: raw === null ? 'italic' : 'normal',
+                                }}
+                              >
+                                {display}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {tableTotalRows > 0 && (
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '10px',
+                    padding: '0.75rem 1rem',
+                    borderTop: '1px solid var(--border-color)',
+                    fontSize: '0.8rem',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <span>
+                    Page {tablePage} of {totalTablePages} ({tableTotalRows.toLocaleString()} rows)
+                  </span>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={tablePage <= 1}
+                      onClick={() => fetchTableRows(selectedTable, tablePage - 1, rowSearch)}
+                    >
+                      <ChevronLeft size={14} />
+                      <span>Prev</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      disabled={tablePage >= totalTablePages}
+                      onClick={() => fetchTableRows(selectedTable, tablePage + 1, rowSearch)}
+                    >
+                      <span>Next</span>
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // If a database is selected, render drill-down view matching dd.html
   if (selectedDb) {
-    const tables = tablesMap[selectedDb] || [];
+    const tables = (tablesMap[selectedDb] || []).filter((t) =>
+      !tableSearch.trim() || t.table_name.toLowerCase().includes(tableSearch.trim().toLowerCase())
+    );
     return (
       <div>
         <div className="page-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <button className="btn btn-secondary btn-sm" onClick={() => setSelectedDb(null)}>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setSelectedDb(null);
+                setSelectedTable(null);
+                setTableSearch('');
+              }}
+            >
               <ArrowLeft size={16} />
               <span>Back to Databases</span>
             </button>
             <div>
               <h1 className="page-title">Database: {selectedDb}</h1>
-              <p className="page-subtitle">Total tables: {tables.length} • MySQL InnoDB Storage Engine</p>
+              <p className="page-subtitle">Total tables: {(tablesMap[selectedDb] || []).length} • MySQL InnoDB Storage Engine</p>
             </div>
+          </div>
+        </div>
+
+        <div className="card" style={{ marginBottom: '1rem', padding: '0.75rem 1rem' }}>
+          <div style={{ position: 'relative' }}>
+            <Search size={15} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              placeholder="Filter tables by name..."
+              value={tableSearch}
+              onChange={(e) => setTableSearch(e.target.value)}
+              style={{ width: '100%', paddingLeft: '32px' }}
+            />
           </div>
         </div>
 
@@ -132,7 +366,10 @@ export const DatabaseManagerPage: React.FC = () => {
                       <td style={{ textAlign: 'right' }}>
                         <button
                           className="btn btn-secondary btn-sm"
-                          onClick={() => alert(`Running SQL SELECT query on ${t.table_name}`)}
+                          onClick={() => {
+                            setRowSearch('');
+                            fetchTableRows(t.table_name, 1, '');
+                          }}
                         >
                           Browse Data
                         </button>

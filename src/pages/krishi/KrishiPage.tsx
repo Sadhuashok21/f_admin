@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Hammer, Sprout, CloudRain, TrendingUp, Users, Plus, Leaf } from 'lucide-react';
+import { Sprout, TrendingUp, Users, Leaf } from 'lucide-react';
 import { StatCard } from '../../components/common/StatCard';
 
 interface CropRecord {
@@ -13,44 +13,7 @@ interface CropRecord {
 }
 
 export const KrishiPage: React.FC = () => {
-  const [crops] = useState<CropRecord[]>([
-    {
-      id: 'crp_paddy',
-      name: 'Paddy Rice',
-      variety: 'BPT 5204 (Sona Masoori)',
-      region: 'Andhra Pradesh & Telangana',
-      marketPrice: '₹2,320 / quintal',
-      yieldPerAcre: '28-32 bags',
-      season: 'Kharif'
-    },
-    {
-      id: 'crp_cotton',
-      name: 'Cotton',
-      variety: 'Bt Cotton Hybrid',
-      region: 'Warangal & Guntur',
-      marketPrice: '₹7,150 / quintal',
-      yieldPerAcre: '10-14 quintals',
-      season: 'Kharif'
-    },
-    {
-      id: 'crp_chilli',
-      name: 'Red Chilli',
-      variety: 'Teja Chilli',
-      region: 'Khammam & Guntur',
-      marketPrice: '₹18,500 / quintal',
-      yieldPerAcre: '20-25 quintals',
-      season: 'Rabi'
-    },
-    {
-      id: 'crp_maize',
-      name: 'Maize (Corn)',
-      variety: 'Kaveri 50',
-      region: 'Nizamabad & Karimnagar',
-      marketPrice: '₹2,090 / quintal',
-      yieldPerAcre: '30-35 quintals',
-      season: 'Rabi'
-    }
-  ]);
+  const [crops] = useState<CropRecord[]>([]);
 
   return (
     <div>
@@ -64,25 +27,19 @@ export const KrishiPage: React.FC = () => {
       <div className="stats-grid">
         <StatCard
           title="Registered Farmers"
-          value="18,450"
-          trend="8.7"
-          trendDirection="up"
-          comparisonText="Across AP & Telangana districts"
+          value="0"
+          comparisonText="Across connected districts"
           icon={<Users size={20} color="var(--primary)" />}
         />
         <StatCard
           title="Monitored Acreage"
-          value="42,800"
-          trend="14.2"
-          trendDirection="up"
+          value="0"
           comparisonText="Active IoT telemetry farmland"
           icon={<Sprout size={20} color="var(--success)" />}
         />
         <StatCard
           title="Mandi Price Index"
-          value="+6.4%"
-          trend="6.4"
-          trendDirection="up"
+          value="0%"
           comparisonText="Average commodity growth"
           icon={<TrendingUp size={20} color="var(--warning)" />}
         />
@@ -92,7 +49,7 @@ export const KrishiPage: React.FC = () => {
         <div className="card-header">
           <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Leaf size={20} color="var(--success)" />
-            <span>Commodity Mandi MSP & Crop Varieties</span>
+            <span>Commodity Mandi MSP &amp; Crop Varieties</span>
           </h2>
         </div>
 
@@ -109,18 +66,26 @@ export const KrishiPage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {crops.map(c => (
-                <tr key={c.id}>
-                  <td style={{ fontWeight: 600, color: 'var(--text-main)' }}>{c.name}</td>
-                  <td>{c.variety}</td>
-                  <td style={{ color: 'var(--text-muted)' }}>{c.region}</td>
-                  <td style={{ fontWeight: 700, color: 'var(--success)' }}>{c.marketPrice}</td>
-                  <td>{c.yieldPerAcre}</td>
-                  <td style={{ textAlign: 'center' }}>
-                    <span className="badge badge-approved">{c.season}</span>
+              {crops.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '2.5rem', color: 'var(--text-muted)' }}>
+                    No crop records found in database.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                crops.map(c => (
+                  <tr key={c.id}>
+                    <td style={{ fontWeight: 600, color: 'var(--text-main)' }}>{c.name}</td>
+                    <td>{c.variety}</td>
+                    <td style={{ color: 'var(--text-muted)' }}>{c.region}</td>
+                    <td style={{ fontWeight: 700, color: 'var(--success)' }}>{c.marketPrice}</td>
+                    <td>{c.yieldPerAcre}</td>
+                    <td style={{ textAlign: 'center' }}>
+                      <span className="badge badge-approved">{c.season}</span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

@@ -135,41 +135,7 @@ export const DashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Top Stat Boxes matching home.html total_box */}
-      <div className="stats-grid">
-        <StatCard
-          title="Total Views"
-          value={stats.total_views}
-          comparisonText="All-time platform views"
-          icon={<Eye size={20} color="var(--primary)" />}
-        />
-        <StatCard
-          title="Total Blueprints"
-          value={stats.total_blueprints}
-          comparisonText={`${stats.approved_blueprints.toLocaleString()} approved`}
-          icon={<Rocket size={20} color="var(--warning)" />}
-        />
-        <StatCard
-          title="Total Users"
-          value={stats.total_users}
-          comparisonText="Active registered accounts"
-          icon={<Users size={20} color="var(--success)" />}
-        />
-        <StatCard
-          title="Recorded Errors"
-          value={stats.total_errors}
-          comparisonText="All-time recorded errors"
-          icon={<Bug size={20} color="var(--danger)" />}
-        />
-        <StatCard
-          title="Contact Inquiries"
-          value={stats.total_inquiries || 0}
-          comparisonText={`${(stats.pending_inquiries || 0).toLocaleString()} pending review`}
-          icon={<MessageSquare size={20} color="#3b82f6" />}
-        />
-      </div>
-
-      {/* Date Filter & Analytics Chart Section */}
+      {/* Date Filter & Analytics Chart Section (Top) */}
       <div className="card">
         <div className="card-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -200,11 +166,11 @@ export const DashboardPage: React.FC = () => {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', padding: '0.25rem 0', marginBottom: '0.75rem', fontSize: '0.82rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: 'var(--primary)' }} />
+              <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#22c55e' }} />
               Activities
             </span>
             <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-main)', fontWeight: 600 }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#10b981' }} />
+              <span style={{ width: '10px', height: '10px', borderRadius: '3px', background: '#ef4444' }} />
               Errors
             </span>
           </div>
@@ -221,23 +187,23 @@ export const DashboardPage: React.FC = () => {
           <svg style={{ width: '100%', height: '100%', overflow: 'visible' }}>
             <defs>
               <linearGradient id="activitiesGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.95" />
-                <stop offset="100%" stopColor="#1d4ed8" stopOpacity="0.75" />
+                <stop offset="0%" stopColor="#22c55e" stopOpacity="0.95" />
+                <stop offset="100%" stopColor="#15803d" stopOpacity="0.75" />
               </linearGradient>
               <linearGradient id="activitiesGradHover" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#60a5fa" stopOpacity="1" />
-                <stop offset="100%" stopColor="#2563eb" stopOpacity="0.95" />
+                <stop offset="0%" stopColor="#4ade80" stopOpacity="1" />
+                <stop offset="100%" stopColor="#16a34a" stopOpacity="0.95" />
               </linearGradient>
               <linearGradient id="errorsGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#f87171" stopOpacity="0.95" />
+                <stop offset="0%" stopColor="#ef4444" stopOpacity="0.95" />
                 <stop offset="100%" stopColor="#b91c1c" stopOpacity="0.75" />
               </linearGradient>
               <linearGradient id="errorsGradHover" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#fca5a5" stopOpacity="1" />
+                <stop offset="0%" stopColor="#f87171" stopOpacity="1" />
                 <stop offset="100%" stopColor="#dc2626" stopOpacity="0.95" />
               </linearGradient>
               <filter id="barGlow" x="-20%" y="-20%" width="140%" height="140%">
-                <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#3b82f6" floodOpacity="0.35" />
+                <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="#22c55e" floodOpacity="0.3" />
               </filter>
             </defs>
 
@@ -266,14 +232,24 @@ export const DashboardPage: React.FC = () => {
               const yPosErrors = 200 - barHeightErrors;
 
               const isHovered = hoveredIdx === idx;
+              const slotWidth = chartPoints.length === 1 ? 20 : 84 / Math.max(chartPoints.length, 1);
+              const barWidth = Math.min(2.8, Math.max(0.45, slotWidth * 0.38));
+              const gap = Math.min(0.35, slotWidth * 0.06);
+              const hitWidth = Math.max(barWidth * 2 + gap * 2, Math.min(11, slotWidth));
+              const labelStep = chartPoints.length <= 10 ? 1 : Math.ceil(chartPoints.length / 8);
+              const showXLabel = idx % labelStep === 0 || idx === chartPoints.length - 1;
+              const showPeakNumber = chartPoints.length <= 14 || isHovered;
+              const xLabelText = chartPoints.length <= 10
+                ? formatAnalyticsDate(p.date, { weekday: 'short', day: 'numeric' })
+                : formatAnalyticsDate(p.date, { month: 'short', day: 'numeric' });
 
               return (
                 <g key={p.date}>
                   {/* Subtle Column Highlight Background on Hover */}
                   <rect
-                    x={`${xPercent - 5.5}%`}
+                    x={`${xPercent - hitWidth / 2}%`}
                     y="10"
-                    width="11%"
+                    width={`${hitWidth}%`}
                     height="190"
                     rx="6"
                     fill={isHovered ? 'rgba(59, 130, 246, 0.08)' : 'transparent'}
@@ -294,11 +270,11 @@ export const DashboardPage: React.FC = () => {
                     />
                   )}
 
-                  {/* Activity Bar (Primary) */}
+                  {/* Activity Bar (Green) */}
                   <rect
-                    x={`${xPercent - 2.8}%`}
+                    x={`${xPercent - barWidth - gap / 2}%`}
                     y={yPosActivities}
-                    width="2.6%"
+                    width={`${barWidth}%`}
                     height={barHeightActivities}
                     rx="3"
                     fill={isHovered ? 'url(#activitiesGradHover)' : 'url(#activitiesGrad)'}
@@ -309,11 +285,11 @@ export const DashboardPage: React.FC = () => {
                     }}
                   />
 
-                  {/* Errors Bar (Secondary) */}
+                  {/* Errors Bar (Red) */}
                   <rect
-                    x={`${xPercent + 0.2}%`}
+                    x={`${xPercent + gap / 2}%`}
                     y={yPosErrors}
-                    width="2.6%"
+                    width={`${barWidth}%`}
                     height={barHeightErrors}
                     rx="3"
                     fill={isHovered ? 'url(#errorsGradHover)' : 'url(#errorsGrad)'}
@@ -327,15 +303,15 @@ export const DashboardPage: React.FC = () => {
                   {isHovered && (
                     <>
                       <circle
-                        cx={`${xPercent - 1.5}%`}
+                        cx={`${xPercent - barWidth / 2 - gap / 2}%`}
                         cy={yPosActivities}
                         r="4"
-                        fill="#60a5fa"
+                        fill="#4ade80"
                         stroke="#ffffff"
                         strokeWidth="2"
                       />
                       <circle
-                        cx={`${xPercent + 1.5}%`}
+                        cx={`${xPercent + barWidth / 2 + gap / 2}%`}
                         cy={yPosErrors}
                         r="4"
                         fill="#f87171"
@@ -345,37 +321,41 @@ export const DashboardPage: React.FC = () => {
                     </>
                   )}
 
-                  {/* Day Label (X-Axis) */}
-                  <text
-                    x={`${xPercent}%`}
-                    y="218"
-                    fontSize="11"
-                    fill={isHovered ? 'var(--primary)' : 'var(--text-muted)'}
-                    fontWeight={isHovered ? '700' : '500'}
-                    textAnchor="middle"
-                    style={{ transition: 'fill 0.2s ease, font-weight 0.2s ease' }}
-                  >
-                    {formatAnalyticsDate(p.date, { weekday: 'short' })}
-                  </text>
+                  {/* Day / Date Label (X-Axis) */}
+                  {showXLabel && (
+                    <text
+                      x={`${xPercent}%`}
+                      y="218"
+                      fontSize="11"
+                      fill={isHovered ? '#22c55e' : 'var(--text-muted)'}
+                      fontWeight={isHovered ? '700' : '500'}
+                      textAnchor="middle"
+                      style={{ transition: 'fill 0.2s ease, font-weight 0.2s ease' }}
+                    >
+                      {xLabelText}
+                    </text>
+                  )}
 
                   {/* Metric Number above peak */}
-                  <text
-                    x={`${xPercent}%`}
-                    y={Math.min(yPosActivities, yPosErrors) - 8}
-                    fontSize={isHovered ? '11' : '10'}
-                    fill={isHovered ? 'var(--primary)' : 'var(--text-main)'}
-                    fontWeight={isHovered ? '800' : '600'}
-                    textAnchor="middle"
-                    style={{ transition: 'fill 0.2s ease' }}
-                  >
-                    {p.activities}
-                  </text>
+                  {showPeakNumber && (
+                    <text
+                      x={`${xPercent}%`}
+                      y={Math.min(yPosActivities, yPosErrors) - 8}
+                      fontSize={isHovered ? '11' : '10'}
+                      fill={isHovered ? '#22c55e' : 'var(--text-main)'}
+                      fontWeight={isHovered ? '800' : '600'}
+                      textAnchor="middle"
+                      style={{ transition: 'fill 0.2s ease' }}
+                    >
+                      {p.activities}
+                    </text>
+                  )}
 
                   {/* Invisible Full-Column Touch & Hover Hit Box */}
                   <rect
-                    x={`${xPercent - 5.5}%`}
+                    x={`${xPercent - hitWidth / 2}%`}
                     y="0"
-                    width="11%"
+                    width={`${hitWidth}%`}
                     height="235"
                     fill="transparent"
                     style={{ cursor: 'pointer' }}
@@ -447,10 +427,10 @@ export const DashboardPage: React.FC = () => {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem' }}>
                     <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)' }}>
-                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--primary)' }} />
+                      <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#22c55e' }} />
                       Activities:
                     </span>
-                    <span style={{ fontWeight: 700, color: 'var(--text-main)' }}>{p.activities.toLocaleString()}</span>
+                    <span style={{ fontWeight: 700, color: '#22c55e' }}>{p.activities.toLocaleString()}</span>
                   </div>
 
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.82rem' }}>
@@ -472,6 +452,40 @@ export const DashboardPage: React.FC = () => {
             );
           })()}
         </div>
+      </div>
+
+      {/* Stat Boxes */}
+      <div className="stats-grid">
+        <StatCard
+          title="Total Views"
+          value={stats.total_views}
+          comparisonText="All-time platform views"
+          icon={<Eye size={20} color="var(--primary)" />}
+        />
+        <StatCard
+          title="Total Blueprints"
+          value={stats.total_blueprints}
+          comparisonText={`${stats.approved_blueprints.toLocaleString()} approved`}
+          icon={<Rocket size={20} color="var(--warning)" />}
+        />
+        <StatCard
+          title="Total Users"
+          value={stats.total_users}
+          comparisonText="Active registered accounts"
+          icon={<Users size={20} color="var(--success)" />}
+        />
+        <StatCard
+          title="Recorded Errors"
+          value={stats.total_errors}
+          comparisonText="All-time recorded errors"
+          icon={<Bug size={20} color="var(--danger)" />}
+        />
+        <StatCard
+          title="Contact Inquiries"
+          value={stats.total_inquiries || 0}
+          comparisonText={`${(stats.pending_inquiries || 0).toLocaleString()} pending review`}
+          icon={<MessageSquare size={20} color="#3b82f6" />}
+        />
       </div>
 
       {/* Recent Users Table matching backend home.html */}

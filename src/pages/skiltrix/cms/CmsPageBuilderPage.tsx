@@ -530,6 +530,48 @@ export const CmsPageBuilderPage: React.FC = () => {
   };
 
   const currentCourse = courses.find((c) => c.course_id === selectedCourseId);
+
+  const detectCourseLanguage = (courseTitle?: string): string => {
+    const t = (courseTitle || '').toLowerCase();
+    if (t.includes('java') && !t.includes('javascript')) return 'java';
+    if (t.includes('python')) return 'python';
+    if (t.includes('c++') || t.includes('cpp')) return 'cpp';
+    if (t.includes('c#') || t.includes('csharp')) return 'csharp';
+    if (t.includes('javascript')) return 'javascript';
+    if (t.includes('typescript')) return 'typescript';
+    if (t.includes('php')) return 'php';
+    if (t.includes('rust')) return 'rust';
+    if (t.includes('kotlin')) return 'kotlin';
+    if (t.includes('swift')) return 'swift';
+    if (t.includes('ruby')) return 'ruby';
+    if (t.includes('sql')) return 'sql';
+    if (t.includes('html')) return 'html';
+    if (t.includes('css')) return 'css';
+    if (/\bgo\b|golang/.test(t)) return 'go';
+    if (/\bc\b/.test(t)) return 'c';
+    return 'python';
+  };
+
+  const detectedCourseLang = detectCourseLanguage(currentCourse?.title);
+
+  const insertOpenInCodeLabBlock = () => {
+    const lang = detectedCourseLang;
+    const langLabel = lang === 'cpp' ? 'C++' : lang === 'csharp' ? 'C#' : lang.charAt(0).toUpperCase() + lang.slice(1);
+    const html = `
+      <div class="cms-codelab-cta" data-lang="${lang}" style="margin: 24px 0; padding: 18px 20px; border-radius: 12px; background: linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.96)); border: 1px solid rgba(59, 130, 246, 0.35); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+        <div>
+          <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #60a5fa; font-weight: 700; margin-bottom: 4px;">Interactive Practice</div>
+          <div style="font-size: 16px; font-weight: 700; color: #f8fafc;">Practice ${langLabel} Live in SkilTrix Compiler &amp; CodeLab</div>
+          <div style="font-size: 13px; color: #94a3b8; margin-top: 2px;">Write, compile, and execute ${langLabel} programs directly in your browser.</div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <span class="open-codelab-btn" data-lang="${lang}" data-target="compiler" role="button" tabindex="0" style="background: #2563eb; color: #ffffff; font-size: 13px; font-weight: 600; padding: 8px 16px; border-radius: 8px; cursor: pointer; user-select: none;">▶ Open ${langLabel} Compiler</span>
+          <span class="open-codelab-btn" data-lang="${lang}" data-target="codelab" role="button" tabindex="0" style="background: rgba(255,255,255,0.08); border: 1px solid rgba(148,163,184,0.3); color: #e2e8f0; font-size: 13px; font-weight: 600; padding: 8px 14px; border-radius: 8px; cursor: pointer; user-select: none;">Open in CodeLab</span>
+        </div>
+      </div>
+    `.trim();
+    insertHtmlSnippet(html);
+  };
   const resolvedPageSlug = slug.trim() || toSlug(title.trim()) || 'page';
   const parentUrlBase = (
     siblingPages.find((sp) => sp.page_id === parentId)?.url_path ||
@@ -561,6 +603,19 @@ export const CmsPageBuilderPage: React.FC = () => {
           <button
             type="button"
             onClick={() => {
+              const returnParam = searchParams.get('return') || (() => {
+                try {
+                  return sessionStorage.getItem('cms_pages_return_query') || '';
+                } catch {
+                  return '';
+                }
+              })();
+
+              if (returnParam) {
+                navigate(`/skiltrix/cms/pages?${returnParam}`);
+                return;
+              }
+
               const targetCourseId = selectedCourseId || page?.course_id || initialCourseId;
               navigate(
                 targetCourseId
@@ -684,6 +739,29 @@ export const CmsPageBuilderPage: React.FC = () => {
           >
             <Code2 size={14} color="#38bdf8" />
             <span>+ Code</span>
+          </button>
+
+          {/* Quick Insert Open in CodeLab / Compiler CTA */}
+          <button
+            type="button"
+            onClick={insertOpenInCodeLabBlock}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '7px 12px',
+              borderRadius: '8px',
+              background: 'rgba(37, 99, 235, 0.15)',
+              color: '#60a5fa',
+              border: '1px solid rgba(59, 130, 246, 0.4)',
+              cursor: 'pointer',
+              fontWeight: 600,
+              fontSize: '12px'
+            }}
+            title={`Insert interactive Open in CodeLab / ${detectedCourseLang.toUpperCase()} Compiler block`}
+          >
+            <Code2 size={14} color="#60a5fa" />
+            <span>+ Open in CodeLab</span>
           </button>
 
           {/* Insert Plain Paragraph Line Button (Normal Mode) */}
@@ -1494,6 +1572,7 @@ export const CmsPageBuilderPage: React.FC = () => {
         isOpen={codeModalOpen}
         onClose={() => setCodeModalOpen(false)}
         onInsert={(codeHtml) => insertHtmlSnippet(codeHtml)}
+        defaultLanguage={detectedCourseLang}
       />
 
       <YouTubeModal

@@ -67,8 +67,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
   };
 
   const handleLogout = () => {
-    logout();
-    navigate('/access-restricted');
+    void logout(true);
   };
 
   // Render Transport Hub specific sidebar
@@ -483,6 +482,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
           <NavLink to="/" end className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
             <LayoutDashboard size={18} />
             <span className="sidebar_icons_name">Dashboard</span>
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/notifications" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+            <BellRing size={18} />
+            <span className="sidebar_icons_name">Notifications &amp; Work</span>
           </NavLink>
         </li>
 
