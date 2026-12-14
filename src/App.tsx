@@ -1,5 +1,5 @@
-import React from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { AdminLayout } from './components/layout/AdminLayout';
@@ -70,6 +70,7 @@ import { LogsPage } from './pages/logs/LogsPage';
 import { UsersPage } from './pages/users/UsersPage';
 import { ContactRequestsPage } from './pages/contacts/ContactRequestsPage';
 import { AccountsManagementPage } from './pages/accounts/AccountsManagementPage';
+import { AdminNotificationsPage } from './pages/notifications/AdminNotificationsPage';
 
 // User Profile Module
 import { UserProfilePage } from './pages/user_profile/UserProfilePage';
@@ -92,11 +93,89 @@ const RequirePrivilege: React.FC<{
   return children;
 };
 
+const ADMIN_ROUTE_TITLES: Record<string, string> = {
+  '/': 'Dashboard | Ascentracore Admin',
+  '/access-restricted': 'Access Restricted | Ascentracore Admin',
+  '/error': 'Error | Ascentracore Admin',
+  '/auth/callback': 'Signing In... | Ascentracore Admin',
+  '/sfs': 'SFS Overview | Ascentracore Admin',
+  '/sfs/blueprints': 'SFS Blueprints | Ascentracore Admin',
+  '/sfs/planets': 'Planets & Worlds — SFS | Ascentracore Admin',
+  '/sfs/mods': 'Mods — SFS | Ascentracore Admin',
+  '/sfs/edit_bp': 'Edit Blueprint — SFS | Ascentracore Admin',
+  '/sfs/upload_bp': 'Upload Blueprint — SFS | Ascentracore Admin',
+  '/sfs/categories': 'Categories — SFS | Ascentracore Admin',
+  '/sfs/upload_category': 'Upload Category — SFS | Ascentracore Admin',
+  '/sfs/users': 'SFS Users | Ascentracore Admin',
+  '/sfs/notifications': 'Push Notifications — SFS | Ascentracore Admin',
+  '/sfs/logs': 'SFS System Logs | Ascentracore Admin',
+  '/skiltrix': 'SkilTrix Overview | Ascentracore Admin',
+  '/skiltrix/internships': 'Internships — SkilTrix | Ascentracore Admin',
+  '/skiltrix/courses': 'Courses — SkilTrix | Ascentracore Admin',
+  '/skiltrix/videos': 'Lecture Videos — SkilTrix | Ascentracore Admin',
+  '/skiltrix/comments': 'Comments — SkilTrix | Ascentracore Admin',
+  '/skiltrix/companies': 'Companies Directory — SkilTrix | Ascentracore Admin',
+  '/skiltrix/languages': 'Programming Languages — SkilTrix | Ascentracore Admin',
+  '/skiltrix/users': 'SkilTrix Users | Ascentracore Admin',
+  '/skiltrix/submissions': 'Candidate Submissions — SkilTrix | Ascentracore Admin',
+  '/skiltrix/compiler-pricing': 'Compiler Pricing — SkilTrix | Ascentracore Admin',
+  '/skiltrix/coding-assessments': 'Coding Assessments — SkilTrix | Ascentracore Admin',
+  '/skiltrix/roadmaps': 'Learning Roadmaps — SkilTrix | Ascentracore Admin',
+  '/skiltrix/cms': 'CMS Courses — SkilTrix | Ascentracore Admin',
+  '/skiltrix/cms/courses': 'CMS Courses — SkilTrix | Ascentracore Admin',
+  '/skiltrix/cms/pages': 'CMS Course Pages — SkilTrix | Ascentracore Admin',
+  '/skiltrix/cms/pages/create': 'Create CMS Page — SkilTrix | Ascentracore Admin',
+  '/skiltrix/cms/media': 'CMS Media Library — SkilTrix | Ascentracore Admin',
+  '/skiltrix/cms/navigation': 'Course Navigation Hierarchy — SkilTrix | Ascentracore Admin',
+  '/skiltrix/cms/drafts': 'Draft Course Pages — SkilTrix | Ascentracore Admin',
+  '/skiltrix/cms/published': 'Published Course Pages — SkilTrix | Ascentracore Admin',
+  '/sonicora': 'SonicOra Overview | Ascentracore Admin',
+  '/sonicora/movie_upload': 'Upload Movie — SonicOra | Ascentracore Admin',
+  '/sonicora/song_upload': 'Upload Song — SonicOra | Ascentracore Admin',
+  '/sonicora/hero_upload': 'Hero Banner — SonicOra | Ascentracore Admin',
+  '/transport-hub': 'Transport Hub Overview | Ascentracore Admin',
+  '/transport-hub/stations': 'Stations — Transport Hub | Ascentracore Admin',
+  '/transport-hub/trains': 'Trains — Transport Hub | Ascentracore Admin',
+  '/transport-hub/operating-days': 'Operating Days — Transport Hub | Ascentracore Admin',
+  '/transport-hub/accommodations': 'Accommodations — Transport Hub | Ascentracore Admin',
+  '/transport-hub/train-accommodations': 'Train Accommodations — Transport Hub | Ascentracore Admin',
+  '/transport-hub/stops': 'Train Stops — Transport Hub | Ascentracore Admin',
+  '/krishi': 'Krishi Management | Ascentracore Admin',
+  '/database': 'Database Manager | Ascentracore Admin',
+  '/logs': 'System Logs & Telemetry | Ascentracore Admin',
+  '/logs/errors': 'Error Incidents — System Logs | Ascentracore Admin',
+  '/logs/total-activity': 'Total Activity — System Logs | Ascentracore Admin',
+  '/users': 'Users Directory | Ascentracore Admin',
+  '/accounts': 'Admin Accounts & Privileges | Ascentracore Admin',
+  '/accounts/admins': 'Admin Accounts & Privileges | Ascentracore Admin',
+  '/notifications': 'Notifications & Work Assignments | Ascentracore Admin',
+  '/contacts': 'Contact Inquiries | Ascentracore Admin',
+  '/inquiries': 'Contact Inquiries | Ascentracore Admin',
+  '/profile': 'Your Profile | Ascentracore Admin',
+  '/profile/log-activity': 'Your Log Activity | Ascentracore Admin',
+};
+
+const AdminRouteTitle: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const clean = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
+    if (ADMIN_ROUTE_TITLES[clean]) {
+      document.title = ADMIN_ROUTE_TITLES[clean];
+    } else if (clean.startsWith('/skiltrix/cms/pages/')) {
+      document.title = 'Edit CMS Page — SkilTrix | Ascentracore Admin';
+    } else {
+      document.title = 'Admin | Ascentracore Solutions';
+    }
+  }, [pathname]);
+  return null;
+};
+
 export const App: React.FC = () => {
   return (
     <ThemeProvider>
       <AuthProvider>
         <BrowserRouter>
+          <AdminRouteTitle />
           <Routes>
             {/* Standalone full-screen pages */}
             <Route path="/access-restricted" element={<AccessRestrictedPage />} />
@@ -107,6 +186,7 @@ export const App: React.FC = () => {
             <Route element={<AdminLayout />}>
               {/* Main Admin Dashboard */}
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/notifications" element={<AdminNotificationsPage />} />
 
               {/* SFS Module Routes */}
               <Route path="/sfs" element={<RequirePrivilege privilege="can_manage_sfs"><SFSOverviewPage /></RequirePrivilege>} />

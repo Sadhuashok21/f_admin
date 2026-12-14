@@ -13,7 +13,10 @@ import {
   AlertCircle,
   Clock,
   Eye,
-  Heart
+  Heart,
+  Edit,
+  Search,
+  Calendar
 } from 'lucide-react';
 import { Video, Course, VideoComment, VideoChapter } from '../../types';
 import { Modal } from '../../components/common/Modal';
@@ -57,6 +60,9 @@ export const SkiltrixVideosPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
+  const [searchTerm, setSearchTerm] = useState('');
+  const [courseFilter, setCourseFilter] = useState('all');
+
   // Form states
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -82,6 +88,15 @@ export const SkiltrixVideosPage: React.FC = () => {
   const [codeSnippetDraft, setCodeSnippetDraft] = useState('');
   const [savingTimeline, setSavingTimeline] = useState(false);
   const [timelineError, setTimelineError] = useState('');
+
+  // Edit Video Modal state
+  const [editingVideo, setEditingVideo] = useState<Video | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCourseId, setEditCourseId] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editStatus, setEditStatus] = useState<'active' | 'inactive'>('active');
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editError, setEditError] = useState('');
 
   // Comments Modal state
   const [activeCommentsVideo, setActiveCommentsVideo] = useState<Video | null>(null);
@@ -346,6 +361,50 @@ export const SkiltrixVideosPage: React.FC = () => {
     </div>
   );
 
+  const handleOpenEditVideo = (video: Video) => {
+    setEditingVideo(video);
+    setEditTitle(video.title || '');
+    setEditCourseId(video.course_id || courses[0]?.course_id || '');
+    setEditDescription(video.description || '');
+    setEditStatus(video.status === 'inactive' ? 'inactive' : 'active');
+    setEditError('');
+  };
+
+  const handleSaveEditVideo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingVideo) return;
+    setSavingEdit(true);
+    setEditError('');
+    try {
+      const updated = await api.updateVideo(editingVideo.video_id, {
+        title: editTitle.trim(),
+        course_id: editCourseId,
+        description: editDescription,
+        status: editStatus
+      });
+      const matchedCourse = courses.find(c => c.course_id === editCourseId);
+      setVideos(prev =>
+        prev.map(v =>
+          v.video_id === editingVideo.video_id
+            ? {
+                ...v,
+                ...updated,
+                course_id: editCourseId,
+                course_name: matchedCourse?.name || updated.course_name || v.course_name,
+                views: v.views,
+                likes: v.likes,
+              }
+            : v
+        )
+      );
+      setEditingVideo(null);
+    } catch (err: any) {
+      setEditError(err?.message || 'Failed to update video');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   // Comments Modal Handlers
   const handleOpenComments = async (video: Video) => {
     setActiveCommentsVideo(video);
@@ -409,8 +468,23 @@ export const SkiltrixVideosPage: React.FC = () => {
     }
   };
 
+  const totalViews = videos.reduce((sum, v) => sum + (v.views ?? 0), 0);
+  const totalLikes = videos.reduce((sum, v) => sum + (v.likes ?? 0), 0);
+  const activeCount = videos.filter(v => v.status === 'active').length;
+
+  const filteredVideos = videos.filter(v => {
+    const matchesCourse = courseFilter === 'all' || v.course_id === courseFilter;
+    const q = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      (v.title || '').toLowerCase().includes(q) ||
+      (v.course_name || '').toLowerCase().includes(q) ||
+      (v.description || '').toLowerCase().includes(q);
+    return matchesCourse && matchesSearch;
+  });
+
   return (
-    <div>
+    <div style={{ minWidth: 0, maxWidth: '100%' }}>
       <div className="page-header">
         <div>
           <h1 className="page-title">Lecture Videos</h1>
@@ -428,220 +502,307 @@ export const SkiltrixVideosPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="card">
-        <div className="table-responsive">
-          <table className="custom-table">
-            <thead>
-              <tr>
-                <th>Video Title</th>
-                <th>Assigned Course</th>
-                <th>Description</th>
-                <th style={{ textAlign: 'center' }}>Views &amp; Likes</th>
-                <th style={{ textAlign: 'center' }}>Comments</th>
-                <th>Uploaded At</th>
-                <th style={{ textAlign: 'center' }}>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '3rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', color: 'var(--text-muted)' }}>
-                      <RefreshCw size={20} className="animate-spin" />
-                      <span>Retrieving video lectures from database...</span>
+      {/* KPI Cards */}
+      <div className="stats-grid" style={{ marginBottom: '1.25rem' }}>
+        <div className="stat-card">
+          <div className="stat-header">
+            <span className="stat-title">Total Lectures</span>
+            <div className="stat-icon" style={{ background: 'rgba(99, 102, 241, 0.14)', color: '#818cf8' }}>
+              <VideoIcon size={18} />
+            </div>
+          </div>
+          <div className="stat-value">{videos.length}</div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-header">
+            <span className="stat-title">Total Views</span>
+            <div className="stat-icon" style={{ background: 'rgba(14, 165, 233, 0.14)', color: '#38bdf8' }}>
+              <Eye size={18} />
+            </div>
+          </div>
+          <div className="stat-value" style={{ color: '#38bdf8' }}>{totalViews.toLocaleString()}</div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-header">
+            <span className="stat-title">Total Likes</span>
+            <div className="stat-icon" style={{ background: 'rgba(244, 63, 94, 0.14)', color: '#fb7185' }}>
+              <Heart size={18} />
+            </div>
+          </div>
+          <div className="stat-value" style={{ color: '#fb7185' }}>{totalLikes.toLocaleString()}</div>
+        </div>
+
+        <div className="stat-card">
+          <div className="stat-header">
+            <span className="stat-title">Active</span>
+            <div className="stat-icon" style={{ background: 'rgba(22, 163, 74, 0.14)', color: '#4ade80' }}>
+              <CheckCircle size={18} />
+            </div>
+          </div>
+          <div className="stat-value" style={{ color: '#4ade80' }}>{activeCount}</div>
+        </div>
+      </div>
+
+      {/* Search & Course Filter Bar */}
+      <div className="card" style={{ padding: '0.9rem 1.1rem', marginBottom: '1.25rem' }}>
+        <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ position: 'relative', flex: 1, minWidth: '220px', maxWidth: '420px' }}>
+            <Search size={15} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+            <input
+              type="text"
+              placeholder="Search videos by title, course, or description..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              style={{ width: '100%', paddingLeft: '36px' }}
+            />
+          </div>
+          <select
+            value={courseFilter}
+            onChange={e => setCourseFilter(e.target.value)}
+            style={{ minWidth: '180px' }}
+          >
+            <option value="all">All Courses ({videos.length})</option>
+            {courses.map(c => (
+              <option key={c.course_id} value={c.course_id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Video Lecture Cards */}
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        {loading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', padding: '3rem', color: 'var(--text-muted)' }}>
+            <RefreshCw size={20} className="animate-spin" />
+            <span>Retrieving video lectures from database...</span>
+          </div>
+        ) : filteredVideos.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
+            <VideoIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
+            <p style={{ fontWeight: 600 }}>No video lectures found.</p>
+            <p style={{ fontSize: '0.85rem' }}>Click &quot;Add Video&quot; above to upload your first lecture video to CDN.</p>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {filteredVideos.map((video, idx) => (
+              <div
+                key={video.video_id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '1.25rem',
+                  padding: '1rem 1.25rem',
+                  borderBottom: idx < filteredVideos.length - 1 ? '1px solid var(--border-color)' : 'none',
+                  flexWrap: 'wrap'
+                }}
+              >
+                {/* Left: Thumbnail + Meta + Title + Description */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flex: '1 1 420px', minWidth: 0 }}>
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: '128px',
+                      height: '74px',
+                      borderRadius: '10px',
+                      overflow: 'hidden',
+                      cursor: 'pointer',
+                      background: '#090d14',
+                      border: '1px solid var(--border-color)',
+                      flexShrink: 0,
+                      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.35)'
+                    }}
+                    onClick={() => setPlayingVideo(video)}
+                    title="Click to play video"
+                  >
+                    <img
+                      src={video.image}
+                      alt={video.title}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      onError={e => {
+                        (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=300';
+                      }}
+                    />
+                    <div
+                      style={{
+                        position: 'absolute',
+                        inset: 0,
+                        background: 'linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.5) 100%)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'white'
+                      }}
+                    >
+                      <PlayCircle size={24} />
                     </div>
-                  </td>
-                </tr>
-              ) : videos.length === 0 ? (
-                <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', padding: '3rem 1rem', color: 'var(--text-muted)' }}>
-                    <VideoIcon size={36} style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
-                    <p style={{ fontWeight: 600 }}>No video lectures uploaded yet.</p>
-                    <p style={{ fontSize: '0.85rem' }}>Click &quot;Add Video&quot; above to upload your first lecture video to CDN.</p>
-                  </td>
-                </tr>
-              ) : (
-                videos.map(video => (
-                  <tr key={video.video_id}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <div
-                          style={{
-                            position: 'relative',
-                            width: '88px',
-                            height: '52px',
-                            borderRadius: '8px',
-                            overflow: 'hidden',
-                            cursor: 'pointer',
-                            background: '#0f172a',
-                            border: '1px solid rgba(148, 163, 184, 0.2)',
-                            flexShrink: 0,
-                            boxShadow: '0 2px 6px rgba(0, 0, 0, 0.25)'
-                          }}
-                          onClick={() => setPlayingVideo(video)}
-                          title="Click to play video"
-                        >
-                          <img
-                            src={video.image}
-                            alt={video.title}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            onError={e => {
-                              (e.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=300';
-                            }}
-                          />
-                          <div
-                            style={{
-                              position: 'absolute',
-                              inset: 0,
-                              background: 'linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0.48) 100%)',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              color: 'white',
-                              transition: 'opacity 0.2s'
-                            }}
-                          >
-                            <PlayCircle size={22} />
-                          </div>
-                        </div>
-                        <div style={{ minWidth: 0 }}>
-                          <div
-                            style={{ fontWeight: 700, fontSize: '0.94rem', color: 'var(--text-main)', cursor: 'pointer', marginBottom: '3px' }}
-                            onClick={() => setPlayingVideo(video)}
-                            title="Click to preview video"
-                          >
-                            {video.title}
-                          </div>
-                          {video.video_url && (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                padding: '1px 7px',
-                                borderRadius: '999px',
-                                fontSize: '0.7rem',
-                                fontWeight: 600,
-                                background: 'rgba(59, 130, 246, 0.14)',
-                                color: '#60a5fa',
-                                border: '1px solid rgba(59, 130, 246, 0.25)'
-                              }}
-                            >
-                              CDN Linked
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td>
+                    {video.video_url && (
+                      <span
+                        style={{
+                          position: 'absolute',
+                          bottom: '5px',
+                          left: '5px',
+                          padding: '1px 6px',
+                          borderRadius: '4px',
+                          fontSize: '0.65rem',
+                          fontWeight: 700,
+                          background: 'rgba(14, 165, 233, 0.9)',
+                          color: '#ffffff'
+                        }}
+                      >
+                        CDN
+                      </span>
+                    )}
+                  </div>
+
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '5px' }}>
                       <span
                         style={{
                           display: 'inline-block',
-                          padding: '4px 10px',
-                          borderRadius: '8px',
-                          background: 'rgba(99, 102, 241, 0.12)',
-                          color: '#818cf8',
+                          padding: '2px 9px',
+                          borderRadius: '999px',
+                          background: 'rgba(99, 102, 241, 0.14)',
+                          color: '#a5b4fc',
                           fontWeight: 600,
-                          fontSize: '0.8rem',
-                          border: '1px solid rgba(99, 102, 241, 0.22)'
+                          fontSize: '0.72rem',
+                          border: '1px solid rgba(99, 102, 241, 0.28)'
                         }}
                       >
                         {video.course_name || video.course_id}
                       </span>
-                    </td>
-                    <td style={{ maxWidth: '240px', color: 'var(--text-muted)', fontSize: '0.84rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {video.description || '—'}
-                    </td>
-                    <td style={{ textAlign: 'center' }}>
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                        <span
-                          title="Total Views"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            padding: '4px 10px',
-                            borderRadius: '999px',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            background: 'rgba(14, 165, 233, 0.12)',
-                            color: '#38bdf8',
-                            border: '1px solid rgba(14, 165, 233, 0.25)'
-                          }}
-                        >
-                          <Eye size={13} />
-                          <span>{(video.views ?? 0).toLocaleString()}</span>
-                        </span>
-                        <span
-                          title="Total Likes"
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '5px',
-                            padding: '4px 10px',
-                            borderRadius: '999px',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            background: 'rgba(244, 63, 94, 0.12)',
-                            color: '#fb7185',
-                            border: '1px solid rgba(244, 63, 94, 0.25)'
-                          }}
-                        >
-                          <Heart size={13} />
-                          <span>{(video.likes ?? 0).toLocaleString()}</span>
-                        </span>
-                      </div>
-                    </td>
-                    <td style={{ textAlign: 'center' }}>
-                      <button
-                        className="btn btn-secondary btn-sm"
-                        style={{ padding: '4px 10px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-                        onClick={() => handleOpenComments(video)}
-                        title="Manage comments for this video"
-                      >
-                        <MessageSquare size={13} />
-                        <span>{video.comments_count || 0}</span>
-                      </button>
-                    </td>
-                    <td style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{video.created_at}</td>
-                    <td style={{ textAlign: 'center' }}>
                       <span className={`badge badge-${video.status}`}>{video.status}</span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                        <button
-                          className="btn btn-secondary btn-sm"
-                          style={{ padding: '4px 9px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                          onClick={() => handleOpenTimeline(video)}
-                          title="Set or edit Timeline Chapters"
-                        >
-                          <Clock size={13} />
-                          <span>{(video.chapters?.length || 0) > 0 ? `${video.chapters?.length} Chapters` : 'Set Timeline'}</span>
-                        </button>
-                        <button
-                          className="action-btn"
-                          onClick={() => setPlayingVideo(video)}
-                          title="Preview Video"
-                          style={{ color: 'var(--primary)' }}
-                        >
-                          <PlayCircle size={16} />
-                        </button>
-                        <button
-                          className="action-btn delete"
-                          onClick={() => handleDelete(video.video_id)}
-                          title="Delete Video"
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+                        <Calendar size={12} />
+                        <span>{video.created_at}</span>
+                      </span>
+                    </div>
+
+                    <div
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '0.96rem',
+                        color: 'var(--text-main)',
+                        cursor: 'pointer',
+                        marginBottom: '4px',
+                        lineHeight: 1.35,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                      onClick={() => setPlayingVideo(video)}
+                      title={video.title}
+                    >
+                      {video.title}
+                    </div>
+
+                    <div
+                      style={{
+                        color: 'var(--text-muted)',
+                        fontSize: '0.82rem',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                    >
+                      {video.description || '—'}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Right: Stats + Timeline + Actions */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flexShrink: 0 }}>
+                  <span
+                    title="Total Views"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      background: 'rgba(14, 165, 233, 0.12)',
+                      color: '#38bdf8',
+                      border: '1px solid rgba(14, 165, 233, 0.25)'
+                    }}
+                  >
+                    <Eye size={13} />
+                    <span>{(video.views ?? 0).toLocaleString()}</span>
+                  </span>
+
+                  <span
+                    title="Total Likes"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      padding: '4px 10px',
+                      borderRadius: '999px',
+                      fontSize: '0.78rem',
+                      fontWeight: 600,
+                      background: 'rgba(244, 63, 94, 0.12)',
+                      color: '#fb7185',
+                      border: '1px solid rgba(244, 63, 94, 0.25)'
+                    }}
+                  >
+                    <Heart size={13} />
+                    <span>{(video.likes ?? 0).toLocaleString()}</span>
+                  </span>
+
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    style={{ padding: '4px 10px', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                    onClick={() => handleOpenComments(video)}
+                    title="Manage comments for this video"
+                  >
+                    <MessageSquare size={13} />
+                    <span>{video.comments_count || 0}</span>
+                  </button>
+
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    style={{ padding: '4px 10px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: '5px', whiteSpace: 'nowrap' }}
+                    onClick={() => handleOpenTimeline(video)}
+                    title="Set or edit Timeline Chapters"
+                  >
+                    <Clock size={13} />
+                    <span>{(video.chapters?.length || 0) > 0 ? `${video.chapters?.length} Chapter${video.chapters?.length === 1 ? '' : 's'}` : 'Set Timeline'}</span>
+                  </button>
+
+                  <button
+                    className="action-btn"
+                    onClick={() => handleOpenEditVideo(video)}
+                    title="Edit Video"
+                  >
+                    <Edit size={16} />
+                  </button>
+
+                  <button
+                    className="action-btn"
+                    onClick={() => setPlayingVideo(video)}
+                    title="Preview Video"
+                    style={{ color: 'var(--primary)' }}
+                  >
+                    <PlayCircle size={16} />
+                  </button>
+
+                  <button
+                    className="action-btn delete"
+                    onClick={() => handleDelete(video.video_id)}
+                    title="Delete Video"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Add Video Modal with Direct Video Upload */}
@@ -787,6 +948,105 @@ export const SkiltrixVideosPage: React.FC = () => {
           </div>
         </form>
       </Modal>
+
+      {/* Edit Video Modal */}
+      {editingVideo && (
+        <Modal
+          isOpen={!!editingVideo}
+          onClose={() => !savingEdit && setEditingVideo(null)}
+          title="Edit Video Lecture"
+        >
+          <form onSubmit={handleSaveEditVideo}>
+            {editError && (
+              <div style={{ background: '#fee2e2', color: '#b91c1c', padding: '0.75rem 1rem', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <AlertCircle size={16} />
+                <span>{editError}</span>
+              </div>
+            )}
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="edit_video_title">
+                Video Title <span className="star">*</span>
+              </label>
+              <input
+                type="text"
+                id="edit_video_title"
+                className="form-input"
+                value={editTitle}
+                onChange={e => setEditTitle(e.target.value)}
+                required
+                disabled={savingEdit}
+              />
+            </div>
+
+            <div className="form-row-2col">
+              <div className="form-group">
+                <label className="form-label" htmlFor="edit_video_course">
+                  Associated Course <span className="star">*</span>
+                </label>
+                <select
+                  id="edit_video_course"
+                  className="form-select"
+                  value={editCourseId}
+                  onChange={e => setEditCourseId(e.target.value)}
+                  required
+                  disabled={savingEdit}
+                >
+                  {courses.map(c => (
+                    <option key={c.course_id} value={c.course_id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="edit_video_status">
+                  Status
+                </label>
+                <select
+                  id="edit_video_status"
+                  className="form-select"
+                  value={editStatus}
+                  onChange={e => setEditStatus(e.target.value as 'active' | 'inactive')}
+                  disabled={savingEdit}
+                >
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="edit_video_desc">
+                Description
+              </label>
+              <textarea
+                id="edit_video_desc"
+                className="form-textarea"
+                rows={4}
+                value={editDescription}
+                onChange={e => setEditDescription(e.target.value)}
+                disabled={savingEdit}
+              />
+            </div>
+
+            <div style={{ marginTop: '1.5rem', display: 'flex', gap: '1rem', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setEditingVideo(null)}
+                disabled={savingEdit}
+              >
+                Cancel
+              </button>
+              <button type="submit" className="btn btn-primary" disabled={savingEdit}>
+                <span>{savingEdit ? 'Saving...' : 'Save Changes'}</span>
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       {/* Video Player Modal */}
       {playingVideo && (

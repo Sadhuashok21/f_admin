@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Menu, Moon, Sun, Bell } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import { NotificationDropdown } from './NotificationDropdown';
+import { NotificationDropdown, AdminNotificationItem } from './NotificationDropdown';
 import { ProfileDrawer } from './ProfileDrawer';
+import { api } from '../../services/api';
 
 interface TopNavProps {
   onToggleSidebar: () => void;
@@ -14,6 +15,34 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
   const { user, isAuthenticated, login } = useAuth();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const [notifications, setNotifications] = useState<AdminNotificationItem[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const loadNotifications = useCallback(async () => {
+    if (!isAuthenticated) {
+      setNotifications([]);
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const resp = await api.getAdminNotifications(user?.userId);
+      setNotifications(resp?.notifications || []);
+      setUnreadCount(resp?.unread_count || 0);
+    } catch {
+      // keep existing state
+    }
+  }, [isAuthenticated, user?.userId]);
+
+  useEffect(() => {
+    loadNotifications();
+    const timer = window.setInterval(loadNotifications, 30000);
+    const onUpdated = () => loadNotifications();
+    window.addEventListener('admin-notifications-updated', onUpdated);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('admin-notifications-updated', onUpdated);
+    };
+  }, [loadNotifications]);
 
   return (
     <header className="upbar">
@@ -51,15 +80,26 @@ export const TopNav: React.FC<TopNavProps> = ({ onToggleSidebar }) => {
           <button
             className="icon_btn"
             onClick={() => {
-              setShowNotifications(prev => !prev);
+              const next = !showNotifications;
+              setShowNotifications(next);
               setShowProfile(false);
+              if (next) loadNotifications();
             }}
-            title="Notifications"
+            title="Notifications & Assigned Work"
           >
             <Bell size={18} />
-            <span className="notification_badge">3</span>
+            {unreadCount > 0 && (
+              <span className="notification_badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
+            )}
           </button>
-          <NotificationDropdown isOpen={showNotifications} onClose={() => setShowNotifications(false)} />
+          <NotificationDropdown
+            isOpen={showNotifications}
+            onClose={() => setShowNotifications(false)}
+            notifications={notifications}
+            unreadCount={unreadCount}
+            userId={user?.userId}
+            onRefresh={loadNotifications}
+          />
         </div>
 
         <div style={{ position: 'relative' }}>

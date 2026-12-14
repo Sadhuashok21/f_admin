@@ -23,15 +23,61 @@ import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { api } from '../../services/api';
 import { getStImageUrl } from '../../utils/cdn';
+import { PaginationBar } from '../../components/common/PaginationBar';
+
+const UserAvatar: React.FC<{ src?: string; name?: string; size?: number }> = ({ src, name = 'U', size = 36 }) => {
+  const [failed, setFailed] = useState(false);
+  const resolved = src ? getStImageUrl(src) : '';
+  const initials = (name || 'U')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || '')
+    .join('') || 'U';
+
+  if (!resolved || failed) {
+    return (
+      <div
+        style={{
+          width: `${size}px`,
+          height: `${size}px`,
+          borderRadius: '50%',
+          background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.25), rgba(37, 99, 235, 0.45))',
+          border: '1px solid rgba(59, 130, 246, 0.35)',
+          color: '#93c5fd',
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontSize: `${Math.max(11, Math.round(size * 0.36))}px`,
+          fontWeight: 700,
+          flexShrink: 0,
+        }}
+      >
+        {initials}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={resolved}
+      alt={name}
+      onError={() => setFailed(true)}
+      style={{ width: `${size}px`, height: `${size}px`, borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+    />
+  );
+};
 
 export const UsersPage: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
+  const [totalUsersCount, setTotalUsersCount] = useState<number>(0);
+  const [statusCounts, setStatusCounts] = useState<{ approved: number; pending: number; disapproved: number } | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'approved' | 'pending' | 'disapproved'>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [isLive, setIsLive] = useState(false);
-  const itemsPerPage = 6;
+  const itemsPerPage = 15;
 
   // Selected user for details/edit modal
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -51,12 +97,18 @@ export const UsersPage: React.FC = () => {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const data = await api.getUsers({
+      const resp = await api.getUsersWithMeta({
         search: searchTerm,
-        status: statusFilter !== 'all' ? statusFilter : undefined
+        status: statusFilter !== 'all' ? statusFilter : undefined,
+        limit: 5000,
       });
-      if (data && data.length > 0) {
-        setUsers(data);
+      const data = resp?.users || [];
+      setUsers(data);
+      setTotalUsersCount(resp?.total ?? data.length);
+      if (resp?.status_counts) {
+        setStatusCounts(resp.status_counts);
+      }
+      if (data.length > 0 || (resp?.total ?? 0) > 0) {
         setIsLive(true);
       }
     } catch {
@@ -198,7 +250,9 @@ export const UsersPage: React.FC = () => {
               <Users size={20} />
             </div>
           </div>
-          <div className="stat-value">{users.length}</div>
+          <div className="stat-value">
+            {(statusCounts ? statusCounts.approved + statusCounts.pending + statusCounts.disapproved : totalUsersCount || users.length).toLocaleString()}
+          </div>
           <div className="stat-change" style={{ color: 'var(--text-muted)' }}>
             Registered across system
           </div>
@@ -211,7 +265,7 @@ export const UsersPage: React.FC = () => {
               <CheckCircle2 size={20} />
             </div>
           </div>
-          <div className="stat-value" style={{ color: '#22c55e' }}>{approvedCount}</div>
+          <div className="stat-value" style={{ color: '#22c55e' }}>{(statusCounts ? statusCounts.approved : approvedCount).toLocaleString()}</div>
           <div className="stat-change" style={{ color: '#22c55e' }}>
             Active verified credentials
           </div>
@@ -224,7 +278,7 @@ export const UsersPage: React.FC = () => {
               <Clock size={20} />
             </div>
           </div>
-          <div className="stat-value" style={{ color: '#eab308' }}>{pendingCount}</div>
+          <div className="stat-value" style={{ color: '#eab308' }}>{(statusCounts ? statusCounts.pending : pendingCount).toLocaleString()}</div>
           <div className="stat-change" style={{ color: '#eab308' }}>
             Awaiting administrator approval
           </div>
@@ -237,7 +291,7 @@ export const UsersPage: React.FC = () => {
               <XCircle size={20} />
             </div>
           </div>
-          <div className="stat-value" style={{ color: '#ef4444' }}>{disapprovedCount}</div>
+          <div className="stat-value" style={{ color: '#ef4444' }}>{(statusCounts ? statusCounts.disapproved : disapprovedCount).toLocaleString()}</div>
           <div className="stat-change" style={{ color: '#ef4444' }}>
             Access restricted
           </div>
@@ -312,11 +366,7 @@ export const UsersPage: React.FC = () => {
                 currentUsers.map(user => (
                   <tr key={user.id} onClick={() => setSelectedUser(user)} style={{ cursor: 'pointer' }}>
                     <td>
-                      <img
-                        src={getStImageUrl(user.profile)}
-                        alt={user.name}
-                        style={{ width: '36px', height: '36px', borderRadius: '50%', objectFit: 'cover' }}
-                      />
+                      <UserAvatar src={user.profile} name={user.name} size={36} />
                     </td>
                     <td style={{ fontWeight: 600 }}>{user.name}</td>
                     <td style={{ color: 'var(--text-muted)' }}>{user.email}</td>
@@ -407,35 +457,14 @@ export const UsersPage: React.FC = () => {
           </table>
         </div>
 
-        {/* Pagination matching backend Previous and Next buttons */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '1rem', borderTop: '1px solid var(--border-color)' }}>
-          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            Showing {filteredUsers.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1} to{' '}
-            {Math.min(currentPage * itemsPerPage, filteredUsers.length)} of {filteredUsers.length} users
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <button
-              className="btn btn-secondary btn-sm"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            >
-              <ChevronLeft size={16} />
-              <span>Previous</span>
-            </button>
-            <span style={{ fontSize: '0.85rem', fontWeight: 600, padding: '0 6px' }}>
-              Page {currentPage} of {totalPages}
-            </span>
-            <button
-              className="btn btn-secondary btn-sm"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-            >
-              <span>Next</span>
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
+        {/* Numbered Pagination */}
+        <PaginationBar
+          currentPage={currentPage}
+          totalItems={filteredUsers.length}
+          itemsPerPage={itemsPerPage}
+          onPageChange={setCurrentPage}
+          itemLabel="users"
+        />
       </div>
 
       {/* User Details & Status Modal */}

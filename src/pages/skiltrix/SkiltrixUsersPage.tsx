@@ -1,18 +1,21 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Loader2, RefreshCw, Mail, GraduationCap } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Search, Loader2, RefreshCw } from 'lucide-react';
 import { api } from '../../services/api';
 import { User } from '../../types';
-import { getStImageUrl } from '../../utils/cdn';
+import { UserAvatar } from '../../components/common/UserAvatar';
+import { PaginationBar } from '../../components/common/PaginationBar';
 
 export const SkiltrixUsersPage: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 15;
 
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const data = await api.getUsers({ app: 'skiltrix', limit: 100 });
+      const data = await api.getUsers({ app: 'skiltrix', limit: 5000 });
       setUsers(data || []);
     } catch {
       setUsers([]);
@@ -25,16 +28,28 @@ export const SkiltrixUsersPage: React.FC = () => {
     fetchUsers();
   }, []);
 
-  const filtered = users.filter(u =>
-    (u.name && u.name.toLowerCase().includes(search.toLowerCase())) ||
-    (u.email && u.email.toLowerCase().includes(search.toLowerCase()))
+  const filtered = useMemo(
+    () =>
+      users.filter(
+        u =>
+          (u.name && u.name.toLowerCase().includes(search.toLowerCase())) ||
+          (u.email && u.email.toLowerCase().includes(search.toLowerCase()))
+      ),
+    [users, search]
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginated = useMemo(
+    () => filtered.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage),
+    [filtered, safePage, itemsPerPage]
   );
 
   return (
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">SkilTrix Students & Mentors</h1>
+          <h1 className="page-title">SkilTrix Students &amp; Mentors</h1>
           <p className="page-subtitle">Track student course enrollments, internship applications, and progress certifications</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
@@ -53,7 +68,10 @@ export const SkiltrixUsersPage: React.FC = () => {
               className="form-input"
               placeholder="Search students & mentors..."
               value={search}
-              onChange={e => setSearch(e.target.value)}
+              onChange={e => {
+                setSearch(e.target.value);
+                setCurrentPage(1);
+              }}
               style={{ paddingLeft: '34px' }}
             />
             <Search
@@ -71,7 +89,7 @@ export const SkiltrixUsersPage: React.FC = () => {
           {loading ? (
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
               <Loader2 className="animate-spin" size={24} style={{ marginRight: '8px' }} />
-              <span>Fetching students & mentors from database...</span>
+              <span>Fetching students &amp; mentors from database...</span>
             </div>
           ) : (
             <table className="custom-table">
@@ -86,22 +104,18 @@ export const SkiltrixUsersPage: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {filtered.length === 0 ? (
+                {paginated.length === 0 ? (
                   <tr>
                     <td colSpan={6} style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
                       No students or mentors found matching your search.
                     </td>
                   </tr>
                 ) : (
-                  filtered.map(u => (
+                  paginated.map(u => (
                     <tr key={u.id}>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                          <img
-                            src={getStImageUrl(u.profile)}
-                            alt={u.name}
-                            style={{ width: '40px', height: '40px', borderRadius: '50%', objectFit: 'cover' }}
-                          />
+                          <UserAvatar src={u.profile} name={u.name} size={40} />
                           <div>
                             <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{u.name}</div>
                             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{u.email}</div>
@@ -124,6 +138,16 @@ export const SkiltrixUsersPage: React.FC = () => {
             </table>
           )}
         </div>
+
+        {!loading && filtered.length > 0 && (
+          <PaginationBar
+            currentPage={safePage}
+            totalItems={filtered.length}
+            itemsPerPage={itemsPerPage}
+            onPageChange={setCurrentPage}
+            itemLabel="users"
+          />
+        )}
       </div>
     </div>
   );

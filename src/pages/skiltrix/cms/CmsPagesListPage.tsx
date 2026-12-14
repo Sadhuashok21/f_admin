@@ -14,7 +14,10 @@ import {
   Video,
   FileCode,
   RefreshCw,
-  FolderTree
+  FolderTree,
+  ChevronLeft,
+  ChevronRight,
+  Send
 } from 'lucide-react';
 import { cmsApi } from '../../../services/cmsApi';
 import { CmsCourse, CmsPage } from '../../../types/cms';
@@ -35,16 +38,56 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
   const [courses, setCourses] = useState<CmsCourse[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Filters
+  // Filters (synced with URL searchParams so Back from Edit restores exact state)
   const courseIdParam = searchParams.get('course_id') || '';
+  const statusParam = searchParams.get('status') || initialStatusFilter;
+  const searchParam = searchParams.get('search') || '';
+  const pageParam = Math.max(1, Number(searchParams.get('page') || 1) || 1);
+
   const [selectedCourseId, setSelectedCourseId] = useState<string>(courseIdParam);
-  const [statusFilter, setStatusFilter] = useState<string>(initialStatusFilter);
-  const [search, setSearch] = useState<string>('');
+  const [statusFilter, setStatusFilter] = useState<string>(statusParam);
+  const [search, setSearch] = useState<string>(searchParam);
+  const [currentPage, setCurrentPage] = useState<number>(pageParam);
+  const itemsPerPage = 15;
+
+  // Bulk selection & publishing
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkPublishing, setBulkPublishing] = useState(false);
+
+  const updateUrlParams = (updates: { course_id?: string; status?: string; search?: string; page?: number }) => {
+    const nextCourse = updates.course_id !== undefined ? updates.course_id : selectedCourseId;
+    const nextStatus = updates.status !== undefined ? updates.status : statusFilter;
+    const nextSearch = updates.search !== undefined ? updates.search : search;
+    const nextPage = updates.page !== undefined ? updates.page : currentPage;
+
+    const nextParams: Record<string, string> = {};
+    if (nextCourse) nextParams.course_id = nextCourse;
+    if (nextStatus && nextStatus !== 'all') nextParams.status = nextStatus;
+    if (nextSearch.trim()) nextParams.search = nextSearch.trim();
+    if (nextPage > 1) nextParams.page = String(nextPage);
+
+    setSearchParams(nextParams, { replace: true });
+    try {
+      const qs = new URLSearchParams(nextParams).toString();
+      sessionStorage.setItem('cms_pages_return_query', qs);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
-    const param = searchParams.get('course_id') || '';
-    if (param !== selectedCourseId) {
-      setSelectedCourseId(param);
+    const cParam = searchParams.get('course_id') || '';
+    const sParam = searchParams.get('status') || initialStatusFilter;
+    const qParam = searchParams.get('search') || '';
+    const pParam = Math.max(1, Number(searchParams.get('page') || 1) || 1);
+    if (cParam !== selectedCourseId) setSelectedCourseId(cParam);
+    if (sParam !== statusFilter) setStatusFilter(sParam);
+    if (qParam !== search) setSearch(qParam);
+    if (pParam !== currentPage) setCurrentPage(pParam);
+    try {
+      sessionStorage.setItem('cms_pages_return_query', searchParams.toString());
+    } catch {
+      // ignore
     }
   }, [searchParams]);
 
@@ -61,6 +104,7 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
       ]);
       setCourses(coursesData);
       setPages(pagesData);
+      setSelectedIds(new Set());
     } catch (err) {
       console.error(err);
     } finally {
@@ -74,15 +118,94 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setCurrentPage(1);
+    updateUrlParams({ search, page: 1 });
     fetchData();
   };
 
   const handleCourseChange = (courseId: string) => {
     setSelectedCourseId(courseId);
-    if (courseId) {
-      setSearchParams({ course_id: courseId });
-    } else {
-      setSearchParams({});
+    setCurrentPage(1);
+    updateUrlParams({ course_id: courseId, page: 1 });
+  };
+
+  const handleStatusChange = (status: string) => {
+    setStatusFilter(status);
+    setCurrentPage(1);
+    updateUrlParams({ status, page: 1 });
+  };
+
+  const handlePageChange = (pageNum: number) => {
+    setCurrentPage(pageNum);
+    updateUrlParams({ page: pageNum });
+  };
+
+  const totalPages = Math.max(1, Math.ceil(pages.length / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedPages = pages.slice((safePage - 1) * itemsPerPage, safePage * itemsPerPage);
+
+  const allOnPageSelected =
+    paginatedPages.length > 0 && paginatedPages.every((p) => selectedIds.has(p.page_id));
+
+  const toggleSelectAllOnPage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allOnPageSelected) {
+        paginatedPages.forEach((p) => next.delete(p.page_id));
+      } else {
+        paginatedPages.forEach((p) => next.add(p.page_id));
+      }
+      return next;
+    });
+  };
+
+  const toggleSelectOne = (pageId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(pageId)) next.delete(pageId);
+      else next.add(pageId);
+      return next;
+    });
+  };
+
+  const handleBulkPublish = async () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    if (!window.confirm(`Publish ${ids.length} selected page(s) now?`)) return;
+
+    setBulkPublishing(true);
+    let successCount = 0;
+    let failCount = 0;
+
+    for (const id of ids) {
+      try {
+        const fullPage = await cmsApi.getPageDetail(id);
+        await cmsApi.publishPage(id, {
+          html_content: fullPage.content_html || '<p></p>',
+          custom_css: (fullPage as any).custom_css || '',
+          custom_js: (fullPage as any).custom_js || '',
+          title: fullPage.title,
+          slug: fullPage.slug,
+          seo_title: fullPage.seo_title || '',
+          seo_description: fullPage.seo_description || '',
+          video_url: fullPage.video_url || '',
+          video_title: fullPage.video_title || '',
+          video_thumbnail: fullPage.video_thumbnail || '',
+          video_target: fullPage.video_target || '_self',
+          prev_page_id: fullPage.prev_page_id ?? null,
+          next_page_id: fullPage.next_page_id ?? null,
+        });
+        successCount += 1;
+      } catch (err) {
+        console.error('Bulk publish error for page', id, err);
+        failCount += 1;
+      }
+    }
+
+    setBulkPublishing(false);
+    await fetchData();
+    if (failCount > 0) {
+      alert(`Published ${successCount} page(s). ${failCount} failed.`);
     }
   };
 
@@ -189,7 +312,7 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
             <Filter size={16} color="var(--text-muted, #94a3b8)" />
             <select
               value={statusFilter}
-              onChange={e => setStatusFilter(e.target.value)}
+              onChange={e => handleStatusChange(e.target.value)}
               style={{
                 backgroundColor: '#0f172a',
                 color: 'inherit',
@@ -267,6 +390,86 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
         </form>
       </div>
 
+      {/* Bulk Selection Action Bar */}
+      {selectedIds.size > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+            padding: '0.75rem 1.15rem',
+            marginBottom: '1rem',
+            borderRadius: '10px',
+            background: 'rgba(37, 99, 235, 0.14)',
+            border: '1px solid rgba(59, 130, 246, 0.35)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '0.88rem', fontWeight: 600, color: '#93c5fd' }}>
+            <span>{selectedIds.size} page{selectedIds.size === 1 ? '' : 's'} selected</span>
+            {pages.length > paginatedPages.length && selectedIds.size < pages.length && (
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set(pages.map((p) => p.page_id)))}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: '#60a5fa',
+                  textDecoration: 'underline',
+                  cursor: 'pointer',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                }}
+              >
+                Select all {pages.length} filtered pages
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={handleBulkPublish}
+              disabled={bulkPublishing}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                padding: '0.45rem 0.95rem',
+                borderRadius: '8px',
+                border: 'none',
+                background: '#16a34a',
+                color: '#fff',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: bulkPublishing ? 'wait' : 'pointer',
+                opacity: bulkPublishing ? 0.75 : 1,
+              }}
+            >
+              <Send size={14} />
+              <span>{bulkPublishing ? 'Publishing...' : `Publish All Selected (${selectedIds.size})`}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds(new Set())}
+              disabled={bulkPublishing}
+              style={{
+                padding: '0.45rem 0.85rem',
+                borderRadius: '8px',
+                border: '1px solid var(--border-color, #334155)',
+                background: 'rgba(15, 23, 42, 0.6)',
+                color: '#cbd5e1',
+                fontSize: '0.82rem',
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Pages Table */}
       {loading ? (
         <div style={{ padding: '3rem', textAlign: 'center', color: 'var(--text-muted, #94a3b8)' }}>
@@ -325,6 +528,15 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
                   textTransform: 'uppercase',
                   letterSpacing: '0.05em'
                 }}>
+                  <th style={{ padding: '0.85rem 0.75rem 0.85rem 1rem', width: '40px' }}>
+                    <input
+                      type="checkbox"
+                      checked={allOnPageSelected}
+                      onChange={toggleSelectAllOnPage}
+                      title="Select all pages on this view"
+                      style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: '#3b82f6' }}
+                    />
+                  </th>
                   <th style={{ padding: '0.85rem 1rem' }}>Page Title</th>
                   <th style={{ padding: '0.85rem 1rem' }}>Course</th>
                   <th style={{ padding: '0.85rem 1rem' }}>URL Path</th>
@@ -335,18 +547,28 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {pages.map(p => {
+                {paginatedPages.map(p => {
                   const course = courses.find(c => c.course_id === p.course_id);
                   const isPublished = p.status === 'published';
+                  const isChecked = selectedIds.has(p.page_id);
 
                   return (
                     <tr
                       key={p.page_id}
                       style={{
                         borderBottom: '1px solid var(--border-color, #334155)',
+                        backgroundColor: isChecked ? 'rgba(59, 130, 246, 0.08)' : 'transparent',
                         transition: 'background-color 0.1s'
                       }}
                     >
+                      <td style={{ padding: '0.85rem 0.75rem 0.85rem 1rem', width: '40px' }}>
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSelectOne(p.page_id)}
+                          style={{ width: '15px', height: '15px', cursor: 'pointer', accentColor: '#3b82f6' }}
+                        />
+                      </td>
                       {/* Page Title & Badges */}
                       <td style={{ padding: '0.85rem 1rem' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -423,7 +645,14 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
                       <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                           <button
-                            onClick={() => navigate(`/skiltrix/cms/pages/${p.page_id}`)}
+                            onClick={() => {
+                              const qs = searchParams.toString();
+                              navigate(
+                                qs
+                                  ? `/skiltrix/cms/pages/${p.page_id}?return=${encodeURIComponent(qs)}`
+                                  : `/skiltrix/cms/pages/${p.page_id}`
+                              );
+                            }}
                             title="Edit in Page Builder"
                             style={{
                               padding: '0.4rem 0.65rem',
@@ -488,6 +717,104 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
               </tbody>
             </table>
           </div>
+
+          {/* Numbered Pagination Footer */}
+          {pages.length > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '12px',
+                padding: '0.85rem 1rem',
+                borderTop: '1px solid var(--border-color, #334155)',
+                backgroundColor: 'rgba(15, 23, 42, 0.35)',
+                fontSize: '0.82rem',
+                color: 'var(--text-muted, #94a3b8)',
+              }}
+            >
+              <div>
+                Showing {(safePage - 1) * itemsPerPage + 1}–{Math.min(safePage * itemsPerPage, pages.length)} of {pages.length} pages
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => handlePageChange(safePage - 1)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '0.35rem 0.65rem',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color, #334155)',
+                    background: 'transparent',
+                    color: safePage <= 1 ? '#475569' : '#e2e8f0',
+                    cursor: safePage <= 1 ? 'not-allowed' : 'pointer',
+                    fontSize: '0.8rem',
+                  }}
+                >
+                  <ChevronLeft size={14} />
+                  <span>Prev</span>
+                </button>
+
+                {Array.from({ length: totalPages }, (_, idx) => idx + 1)
+                  .filter((num) => num === 1 || num === totalPages || Math.abs(num - safePage) <= 2)
+                  .map((num, i, arr) => {
+                    const prevNum = arr[i - 1];
+                    const showEllipsis = prevNum && num - prevNum > 1;
+                    return (
+                      <React.Fragment key={num}>
+                        {showEllipsis && (
+                          <span style={{ padding: '0 4px', color: '#64748b' }}>...</span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handlePageChange(num)}
+                          style={{
+                            minWidth: '32px',
+                            height: '30px',
+                            padding: '0 8px',
+                            borderRadius: '6px',
+                            border: num === safePage ? '1px solid #3b82f6' : '1px solid var(--border-color, #334155)',
+                            background: num === safePage ? '#2563eb' : 'transparent',
+                            color: num === safePage ? '#ffffff' : '#cbd5e1',
+                            fontWeight: num === safePage ? 700 : 500,
+                            cursor: 'pointer',
+                            fontSize: '0.8rem',
+                          }}
+                        >
+                          {num}
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() => handlePageChange(safePage + 1)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    padding: '0.35rem 0.65rem',
+                    borderRadius: '6px',
+                    border: '1px solid var(--border-color, #334155)',
+                    background: 'transparent',
+                    color: safePage >= totalPages ? '#475569' : '#e2e8f0',
+                    cursor: safePage >= totalPages ? 'not-allowed' : 'pointer',
+                    fontSize: '0.8rem',
+                  }}
+                >
+                  <span>Next</span>
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

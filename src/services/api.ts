@@ -237,7 +237,7 @@ export const api = {
   /**
    * User Management APIs
    */
-  async getUsers(params?: { search?: string; status?: string; app?: 'skiltrix' | 'sfs' | 'all'; platform?: string; page?: number; limit?: number }) {
+  async getUsersWithMeta(params?: { search?: string; status?: string; app?: 'skiltrix' | 'sfs' | 'all'; platform?: string; page?: number; limit?: number }) {
     const query = new URLSearchParams();
     if (params?.search) query.append('search', params.search);
     if (params?.status) query.append('status', params.status);
@@ -246,12 +246,15 @@ export const api = {
     if (params?.page) query.append('page', String(params.page));
     if (params?.limit) query.append('limit', String(params.limit));
 
-    const result = await fetchWithFallback<{ status: boolean; total: number; users: User[] }>(
+    return fetchWithFallback<{ status: boolean; total: number; status_counts?: { approved: number; pending: number; disapproved: number }; users: User[] }>(
       `/api/admin/users/?${query.toString()}`,
       { method: 'GET' },
       { status: true, total: 0, users: [] }
     );
+  },
 
+  async getUsers(params?: { search?: string; status?: string; app?: 'skiltrix' | 'sfs' | 'all'; platform?: string; page?: number; limit?: number }) {
+    const result = await this.getUsersWithMeta(params);
     return result.users || [];
   },
 
@@ -443,19 +446,23 @@ export const api = {
   /**
    * Logs & Activity Audit APIs
    */
-  async getLogs(params?: { type?: 'all' | 'errors' | 'total' | string; search?: string; page?: number; limit?: number }) {
+  async getLogsCategorized(params?: { type?: 'all' | 'errors' | 'total' | string; search?: string; code?: string; page?: number; limit?: number }) {
     const query = new URLSearchParams();
     if (params?.type) query.append('type', params.type);
     if (params?.search) query.append('search', params.search);
+    if (params?.code && params.code !== 'all') query.append('code', params.code);
     if (params?.page) query.append('page', String(params.page));
     if (params?.limit) query.append('limit', String(params.limit));
 
-    const result = await fetchWithFallback<{ status: boolean; total: number; logs: LogEntry[] }>(
+    return fetchWithFallback<{ status: boolean; total: number; logs: LogEntry[]; code_counts?: Record<string, number> }>(
       `/api/admin/logs/?${query.toString()}`,
       { method: 'GET' },
-      { status: true, total: 0, logs: [] }
+      { status: true, total: 0, logs: [], code_counts: {} }
     );
+  },
 
+  async getLogs(params?: { type?: 'all' | 'errors' | 'total' | string; search?: string; code?: string; page?: number; limit?: number }) {
+    const result = await this.getLogsCategorized(params);
     return result.logs || [];
   },
 
@@ -480,6 +487,29 @@ export const api = {
           { table_name: 'languages', rows_count: 23 }
         ]
       }
+    );
+  },
+
+  async getDatabaseTableData(tableName: string, params?: { page?: number; limit?: number; search?: string }) {
+    const query = new URLSearchParams();
+    if (params?.page) query.set('page', String(params.page));
+    if (params?.limit) query.set('limit', String(params.limit));
+    if (params?.search) query.set('search', params.search);
+    const qs = query.toString();
+
+    return fetchWithFallback<{
+      status: boolean;
+      table_name: string;
+      columns: string[];
+      total: number;
+      page: number;
+      limit: number;
+      rows: Array<Record<string, any>>;
+      error?: string;
+    }>(
+      `/api/admin/database/tables/${encodeURIComponent(tableName)}/${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      { status: false, table_name: tableName, columns: [], total: 0, page: 1, limit: 25, rows: [] }
     );
   },
 
@@ -1401,6 +1431,42 @@ export const api = {
     }
   },
 
+  async getSkiltrixActivityAnalytics(params?: { start_date?: string; end_date?: string }) {
+    const query = new URLSearchParams();
+    if (params?.start_date) query.set('start_date', params.start_date);
+    if (params?.end_date) query.set('end_date', params.end_date);
+    const qs = query.toString();
+
+    return fetchWithFallback<{
+      status: boolean;
+      range: { start_date: string; end_date: string };
+      summary: { total_visits: number; unique_users: number; unique_pages: number; visits_today: number };
+      daily_timeline: Array<{ date: string; visits: number; unique_users: number }>;
+      top_pages: Array<{ page: string; visits: number; unique_users: number; last_visited: string }>;
+      recent_timeline: Array<{
+        id: number;
+        page: string;
+        activity_id: string;
+        user: string;
+        user_id: string | null;
+        ip: string;
+        utm_source: string;
+        time: string;
+      }>;
+    }>(
+      `/api/admin/skiltrix/activity-analytics/${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      {
+        status: true,
+        range: { start_date: '', end_date: '' },
+        summary: { total_visits: 0, unique_users: 0, unique_pages: 0, visits_today: 0 },
+        daily_timeline: [],
+        top_pages: [],
+        recent_timeline: [],
+      }
+    );
+  },
+
   async getContactSubmissions(params?: {
     status?: string;
     source?: string;
@@ -1459,5 +1525,112 @@ export const api = {
       { status: false }
     );
     return res?.status === true;
+  },
+
+  /**
+   * Admin Notifications & Super-Admin Work Assignments
+   */
+  async getAdminAccounts() {
+    return fetchWithFallback<{
+      status: boolean;
+      admins: Array<{ user_id: string; name: string; email: string; admin_role?: string }>;
+    }>(
+      '/api/admin/accounts/',
+      { method: 'GET' },
+      { status: true, admins: [] }
+    );
+  },
+
+  async getAdminNotifications(userId?: string) {
+    const query = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+    return fetchWithFallback<{
+      status: boolean;
+      unread_count: number;
+      notifications: Array<{
+        task_id: string;
+        title: string;
+        description: string;
+        target_route: string;
+        priority: 'low' | 'normal' | 'high' | 'urgent';
+        status: 'pending' | 'in_progress' | 'completed';
+        is_read: boolean;
+        assigned_by_id: string | null;
+        assigned_by_name: string;
+        assigned_to_id: string | null;
+        assigned_to_name: string;
+        created_at: string;
+        updated_at: string;
+      }>;
+      assigned_tasks: Array<{
+        task_id: string;
+        title: string;
+        description: string;
+        target_route: string;
+        priority: 'low' | 'normal' | 'high' | 'urgent';
+        status: 'pending' | 'in_progress' | 'completed';
+        is_read: boolean;
+        assigned_by_id: string | null;
+        assigned_by_name: string;
+        assigned_to_id: string | null;
+        assigned_to_name: string;
+        created_at: string;
+        updated_at: string;
+      }>;
+    }>(
+      `/api/admin/notifications/${query}`,
+      { method: 'GET' },
+      { status: true, unread_count: 0, notifications: [], assigned_tasks: [] }
+    );
+  },
+
+  async assignAdminWork(payload: {
+    title: string;
+    description?: string;
+    target_route: string;
+    priority?: 'low' | 'normal' | 'high' | 'urgent';
+    assigned_to_id: string;
+    assigned_by_id?: string;
+  }) {
+    return fetchWithFallback<{ status: boolean; notification?: any; error?: string }>(
+      '/api/admin/notifications/',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+      { status: false, error: 'Network error' }
+    );
+  },
+
+  async updateAdminNotification(
+    taskId: string,
+    payload: { is_read?: boolean; status?: 'pending' | 'in_progress' | 'completed' }
+  ) {
+    return fetchWithFallback<{ status: boolean; notification?: any }>(
+      `/api/admin/notifications/${encodeURIComponent(taskId)}/`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+      { status: false }
+    );
+  },
+
+  async markAllAdminNotificationsRead(userId?: string) {
+    return fetchWithFallback<{ status: boolean; updated?: number }>(
+      '/api/admin/notifications/mark-all-read/',
+      {
+        method: 'POST',
+        body: JSON.stringify({ user_id: userId || '' }),
+      },
+      { status: false }
+    );
+  },
+
+  async deleteAdminNotification(taskId: string) {
+    return fetchWithFallback<{ status: boolean }>(
+      `/api/admin/notifications/${encodeURIComponent(taskId)}/`,
+      { method: 'DELETE' },
+      { status: false }
+    );
   }
 };

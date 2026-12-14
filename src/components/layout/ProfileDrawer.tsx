@@ -69,9 +69,8 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({ isOpen, onClose })
           className="dropdown-item"
           style={{ color: 'var(--danger)' }}
           onClick={() => {
-            logout();
-            navigate('/access-restricted');
             onClose();
+            void logout(true);
           }}
         >
           <LogOut size={16} />

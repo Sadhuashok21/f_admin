@@ -171,19 +171,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [accountsUrl, apiBase]);
 
-  const logout = useCallback((global: boolean = false) => {
+  const logout = useCallback(async (global: boolean = true) => {
     const token = localStorage.getItem('as_access_token');
-    if (token) {
-      const endpoint = global ? '/api/accounts/logout-all/' : '/api/accounts/logout/';
-      fetch(`${apiBase}${endpoint}`, {
+    const endpoint = global ? '/api/accounts/logout-all/' : '/api/accounts/logout/';
+    try {
+      await fetch(`${apiBase}${endpoint}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+    } catch {
+      // Proceed with local cleanup even if network request fails
     }
 
     setUser(null);
     localStorage.removeItem('as_auth_user');
     localStorage.removeItem('as_access_token');
+    try {
+      sessionStorage.removeItem('pkce_code_verifier');
+      sessionStorage.removeItem('pkce_state');
+      sessionStorage.removeItem('pkce_return_to');
+    } catch {}
 
     if (global) {
       window.location.assign(`${accountsUrl}/login?logged_out=1`);

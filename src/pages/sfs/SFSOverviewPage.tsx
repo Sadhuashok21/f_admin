@@ -122,17 +122,24 @@ export const SFSOverviewPage: React.FC = () => {
         />
       </div>
 
-      {/* SFS Categories Table matching sfs.html .category */}
-      <div className="card">
+      {/* SFS Categories Overview */}
+      <div className="card" style={{ marginBottom: '1.5rem' }}>
         <div className="card-header">
           <div>
             <h2 className="card-title">Categories Overview ({categories.length} Total)</h2>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Live categories configured in database</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              Live categories configured in database
+            </div>
           </div>
-          <Link to="/sfs/upload_category" className="btn btn-secondary btn-sm">
-            <Plus size={14} />
-            <span>Create new category</span>
-          </Link>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <Link to="/sfs/categories" className="btn btn-secondary btn-sm">
+              <span>Manage All</span>
+            </Link>
+            <Link to="/sfs/upload_category" className="btn btn-primary btn-sm">
+              <Plus size={14} />
+              <span>Create Category</span>
+            </Link>
+          </div>
         </div>
 
         <div className="table-responsive">
@@ -145,28 +152,94 @@ export const SFSOverviewPage: React.FC = () => {
             <table className="custom-table category_con">
               <thead>
                 <tr>
-                  <th>Category Name</th>
-                  <th>Thumbnail</th>
+                  <th>Category</th>
                   <th>Description</th>
-                  <th>Status</th>
+                  <th style={{ textAlign: 'center' }}>Blueprints</th>
+                  <th style={{ textAlign: 'center' }}>Status</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {categories.map(cat => (
+                {categories.map((cat) => (
                   <tr key={cat.id}>
-                    <td style={{ fontWeight: 600 }}>{cat.bp_name}</td>
                     <td>
-                      <img
-                        src={getSfsImageUrl(cat.bp_img)}
-                        alt={cat.bp_name}
-                        style={{ width: '80px', height: '48px', objectFit: 'cover', borderRadius: '6px' }}
-                      />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div
+                          style={{
+                            width: '56px',
+                            height: '42px',
+                            borderRadius: '8px',
+                            background: 'radial-gradient(circle, rgba(59,130,246,0.14), rgba(15,23,42,0.85))',
+                            border: '1px solid var(--border-color)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            padding: '4px',
+                            flexShrink: 0,
+                          }}
+                        >
+                          <img
+                            src={getSfsImageUrl(cat.bp_img)}
+                            alt={cat.bp_name}
+                            style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                          />
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 600, color: 'var(--text-main)' }}>{cat.bp_name}</div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                            ID: {String(cat.id).slice(0, 8)}
+                          </div>
+                        </div>
+                      </div>
                     </td>
-                    <td style={{ maxWidth: '400px', color: 'var(--text-muted)' }}>{cat.bp_para}</td>
-                    <td>
+                    <td style={{ maxWidth: '420px' }}>
+                      <div
+                        title={cat.bp_para || ''}
+                        style={{
+                          color: 'var(--text-muted)',
+                          fontSize: '0.82rem',
+                          lineHeight: 1.45,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {cat.bp_para || 'No description provided.'}
+                      </div>
+                    </td>
+                    <td style={{ textAlign: 'center' }}>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          padding: '2px 9px',
+                          borderRadius: '999px',
+                          fontSize: '0.75rem',
+                          fontWeight: 600,
+                          background: 'rgba(56, 189, 248, 0.12)',
+                          color: '#38bdf8',
+                        }}
+                      >
+                        {(cat as any).blueprint_count ?? 0}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'center' }}>
                       <span className={`badge badge-${cat.status}`}>
                         {cat.status}
                       </span>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <Link
+                        to={`/sfs/upload_category?edit=${cat.id}`}
+                        className="btn btn-secondary btn-sm"
+                        title="Edit Category"
+                        style={{ padding: '0.28rem 0.6rem', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      >
+                        <Edit2 size={13} />
+                        <span>Edit</span>
+                      </Link>
                     </td>
                   </tr>
                 ))}
