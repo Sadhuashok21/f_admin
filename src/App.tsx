@@ -20,6 +20,7 @@ import { SFSUploadCategoryPage } from './pages/sfs/SFSUploadCategoryPage';
 import { SFSUsersPage } from './pages/sfs/SFSUsersPage';
 import { SFSNotificationsPage } from './pages/sfs/SFSNotificationsPage';
 import { SFSLogsPage } from './pages/sfs/SFSLogsPage';
+import { SFSEarningsPage } from './pages/sfs/SFSEarningsPage';
 
 // SkilTrix Pages
 import { SkiltrixOverviewPage } from './pages/skiltrix/SkiltrixOverviewPage';
@@ -31,6 +32,8 @@ import { SkiltrixCompaniesPage } from './pages/skiltrix/SkiltrixCompaniesPage';
 import { SkiltrixLanguagesPage } from './pages/skiltrix/SkiltrixLanguagesPage';
 import { SkiltrixUsersPage } from './pages/skiltrix/SkiltrixUsersPage';
 import { SkiltrixSubmissionsPage } from './pages/skiltrix/SkiltrixSubmissionsPage';
+import { SkiltrixAiKnowledgePage } from './pages/skiltrix/SkiltrixAiKnowledgePage';
+import { SkiltrixEcosystemPage } from './pages/skiltrix/SkiltrixEcosystemPage';
 import { SkiltrixCompilerPricingPage } from './pages/skiltrix/SkiltrixCompilerPricingPage';
 import { SkiltrixCodingAssessmentsPage } from './pages/skiltrix/SkiltrixCodingAssessmentsPage';
 import { SkiltrixRoadmapsPage } from './pages/skiltrix/SkiltrixRoadmapsPage';
@@ -109,6 +112,7 @@ const ADMIN_ROUTE_TITLES: Record<string, string> = {
   '/sfs/users': 'SFS Users | Ascentracore Admin',
   '/sfs/notifications': 'Push Notifications — SFS | Ascentracore Admin',
   '/sfs/logs': 'SFS System Logs | Ascentracore Admin',
+  '/sfs/earnings': 'SFS Earnings & Ad Reports | Ascentracore Admin',
   '/skiltrix': 'SkilTrix Overview | Ascentracore Admin',
   '/skiltrix/internships': 'Internships — SkilTrix | Ascentracore Admin',
   '/skiltrix/courses': 'Courses — SkilTrix | Ascentracore Admin',
@@ -118,6 +122,7 @@ const ADMIN_ROUTE_TITLES: Record<string, string> = {
   '/skiltrix/languages': 'Programming Languages — SkilTrix | Ascentracore Admin',
   '/skiltrix/users': 'SkilTrix Users | Ascentracore Admin',
   '/skiltrix/submissions': 'Candidate Submissions — SkilTrix | Ascentracore Admin',
+  '/skiltrix/ai-knowledge': 'AI Knowledge Base — SkilTrix | Ascentracore Admin',
   '/skiltrix/compiler-pricing': 'Compiler Pricing — SkilTrix | Ascentracore Admin',
   '/skiltrix/coding-assessments': 'Coding Assessments — SkilTrix | Ascentracore Admin',
   '/skiltrix/roadmaps': 'Learning Roadmaps — SkilTrix | Ascentracore Admin',
@@ -200,6 +205,7 @@ export const App: React.FC = () => {
               <Route path="/sfs/users" element={<RequirePrivilege privilege="can_manage_sfs"><SFSUsersPage /></RequirePrivilege>} />
               <Route path="/sfs/notifications" element={<RequirePrivilege privilege="can_manage_sfs"><SFSNotificationsPage /></RequirePrivilege>} />
               <Route path="/sfs/logs" element={<RequirePrivilege privilege="can_manage_sfs"><SFSLogsPage /></RequirePrivilege>} />
+              <Route path="/sfs/earnings" element={<RequirePrivilege privilege="can_manage_sfs"><SFSEarningsPage /></RequirePrivilege>} />
 
               {/* SkilTrix Module Routes */}
               <Route path="/skiltrix" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixOverviewPage /></RequirePrivilege>} />
@@ -211,6 +217,8 @@ export const App: React.FC = () => {
               <Route path="/skiltrix/languages" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixLanguagesPage /></RequirePrivilege>} />
               <Route path="/skiltrix/users" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixUsersPage /></RequirePrivilege>} />
               <Route path="/skiltrix/submissions" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixSubmissionsPage /></RequirePrivilege>} />
+              <Route path="/skiltrix/ai-knowledge" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixAiKnowledgePage /></RequirePrivilege>} />
+              <Route path="/skiltrix/ecosystem" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixEcosystemPage /></RequirePrivilege>} />
               <Route path="/skiltrix/compiler-pricing" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixCompilerPricingPage /></RequirePrivilege>} />
               <Route path="/skiltrix/coding-assessments" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixCodingAssessmentsPage /></RequirePrivilege>} />
               <Route path="/skiltrix/roadmaps" element={<RequirePrivilege privilegesAny={['can_manage_skiltrix', 'can_manage_courses']}><SkiltrixRoadmapsPage /></RequirePrivilege>} />

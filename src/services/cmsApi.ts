@@ -126,11 +126,82 @@ export const cmsApi = {
       headers: getAuthHeaders()
     });
     const data = await res.json();
+    if (!data.status && data.in_use) {
+      throw new Error(data.message || 'Page is currently referenced by courses.');
+    }
     return Boolean(data.status);
   },
 
+  async getPageUsage(pageId: string): Promise<{ usage: any[]; page?: any }> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/pages/${pageId}/usage/`, {
+      headers: { ...getAuthHeaders(), 'Accept': 'application/json' }
+    });
+    const data = await res.json();
+    return { usage: data.usage || [], page: data.page };
+  },
+
+  async attachPageToCourse(pageId: string, payload: { course_id: string; module_id?: string; display_title_override?: string; sequence_number?: number; is_required?: boolean; estimated_minutes?: number }) {
+    const res = await fetch(`${API_BASE}/api/admin/cms/pages/${pageId}/attach/`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return res.json();
+  },
+
+  async detachLearningItem(itemId: string): Promise<boolean> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/learning-items/${itemId}/`, {
+      method: 'DELETE',
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    return Boolean(data.status);
+  },
+
+  async getPageVersions(pageId: string): Promise<any[]> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/pages/${pageId}/versions/`, {
+      headers: { ...getAuthHeaders(), 'Accept': 'application/json' }
+    });
+    const data = await res.json();
+    return data.versions || [];
+  },
+
+  async rollbackPageVersion(pageId: string, versionId: string) {
+    const res = await fetch(`${API_BASE}/api/admin/cms/pages/${pageId}/rollback/`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version_id: versionId })
+    });
+    return res.json();
+  },
+
+  async duplicatePage(pageId: string) {
+    const res = await fetch(`${API_BASE}/api/admin/cms/pages/${pageId}/duplicate/`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' }
+    });
+    return res.json();
+  },
+
+  async getCourseModules(courseId: string): Promise<any[]> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/courses/${courseId}/modules/`, {
+      headers: { ...getAuthHeaders(), 'Accept': 'application/json' }
+    });
+    const data = await res.json();
+    return data.modules || [];
+  },
+
+  async createCourseModule(courseId: string, payload: { title: string; description?: string; sequence_number?: number }) {
+    const res = await fetch(`${API_BASE}/api/admin/cms/courses/${courseId}/modules/`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return res.json();
+  },
+
   // Navigation & Tree
-  async getNavigationTree(courseId: string): Promise<{ tree: CmsNavNode[]; course: { title: string; slug: string } }> {
+  async getNavigationTree(courseId: string): Promise<{ tree: CmsNavNode[]; modules?: any[]; course: { title: string; slug: string } }> {
     const res = await fetch(`${API_BASE}/api/admin/cms/navigation/${courseId}/`, {
       headers: { ...getAuthHeaders(), 'Accept': 'application/json' }
     });
@@ -178,6 +249,61 @@ export const cmsApi = {
     const res = await fetch(`${API_BASE}/api/admin/cms/media/${mediaId}/`, {
       method: 'DELETE',
       headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    return Boolean(data.status);
+  },
+
+  async attachPagesToCourse(
+    courseId: string,
+    pageIds: string[],
+    moduleId?: string
+  ): Promise<{ status: boolean; added_count: number; skipped_count: number }> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/courses/${courseId}/attach-pages/`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ page_ids: pageIds, module_id: moduleId || '' }),
+    });
+    return res.json();
+  },
+
+  async attachProjectsToCourse(
+    courseId: string,
+    projectIds: string[],
+    moduleId?: string
+  ): Promise<{ status: boolean; added_count: number; skipped_count: number }> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/courses/${courseId}/attach-projects/`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ project_ids: projectIds, module_id: moduleId || '' }),
+    });
+    return res.json();
+  },
+
+  async moveLearningItemToFolder(itemId: string, moduleId: string): Promise<boolean> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/learning-items/${itemId}/move/`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ module_id: moduleId }),
+    });
+    const data = await res.json();
+    return Boolean(data.status);
+  },
+
+  async moveProjectItemToFolder(itemId: string, moduleId: string): Promise<boolean> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/project-items/${itemId}/move/`, {
+      method: 'POST',
+      headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ module_id: moduleId }),
+    });
+    const data = await res.json();
+    return Boolean(data.status);
+  },
+
+  async removeProjectFromCourse(itemId: string): Promise<boolean> {
+    const res = await fetch(`${API_BASE}/api/admin/cms/project-items/${itemId}/`, {
+      method: 'DELETE',
+      headers: getAuthHeaders(),
     });
     const data = await res.json();
     return Boolean(data.status);

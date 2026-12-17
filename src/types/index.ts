@@ -57,16 +57,24 @@ export interface Internship {
   internship_id: string;
   name: string;
   company_id: string;
+  company_name?: string;
+  company_image?: string;
   company: {
     name: string;
     image: string;
   };
   type: 'remote' | 'offline' | 'hybrid';
+  role_type?: 'internship' | 'fresher' | 'full_time' | string;
+  eligibility?: string;
   paid: 0 | 1;
   price?: number;
+  salary_package?: string;
+  skills?: string[];
   location: string;
   apply_link: string;
   description: string;
+  basic_qualities?: string;
+  preferred_qualities?: string;
   deadline: string;
   status: 'active' | 'inactive';
   created_at: string;

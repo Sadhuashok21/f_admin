@@ -24,6 +24,42 @@ export interface DashboardAnalyticsPoint {
   errors: number;
 }
 
+export interface SfsAdReport {
+  report_id: string;
+  record_id: string;
+  event_type: string;
+  placement: string;
+  ad_format: string;
+  request_sdk: string;
+  serving_network: string;
+  mediation: string;
+  adapter_class: string;
+  ad_source_name: string;
+  ad_loaded: boolean;
+  impression: boolean;
+  paid_event: boolean;
+  reward_earned: boolean;
+  revenue: string;
+  currency: string;
+  latency_ms: number | null;
+  attempts: number;
+  status: string;
+  bp_id: string;
+  user_id: number | string | null;
+  ip: string;
+  app_version: string;
+  created_at: string;
+}
+
+export interface SfsAdReportSummary {
+  total_records: number;
+  total_impressions: number;
+  total_paid_events: number;
+  total_rewards: number;
+  total_revenue: string;
+  currency: string;
+}
+
 async function getCsrfToken(): Promise<string | null> {
   if (typeof document === 'undefined') return null;
   const match = document.cookie
@@ -391,6 +427,283 @@ export const api = {
       },
       { status: false }
     );
+  },
+
+  /**
+   * SFS Ad Serving & Earnings Reports API
+   */
+  async getSfsAdReports(params?: {
+    placement?: string;
+    event_type?: string;
+    search?: string;
+    page?: number;
+    page_size?: number;
+    limit?: number;
+  }) {
+    const query = new URLSearchParams();
+    if (params?.placement) query.append('placement', params.placement);
+    if (params?.event_type) query.append('event_type', params.event_type);
+    if (params?.search) query.append('search', params.search);
+    if (params?.page) query.append('page', String(params.page));
+    if (params?.page_size) query.append('page_size', String(params.page_size));
+    if (params?.limit) query.append('limit', String(params.limit));
+    const qs = query.toString();
+    return fetchWithFallback<{
+      status: boolean;
+      summary: SfsAdReportSummary;
+      placements?: string[];
+      pagination?: {
+        page: number;
+        page_size: number;
+        total_records: number;
+        total_pages: number;
+      };
+      reports: SfsAdReport[];
+    }>(
+      `/apps/sfs/2_2/ad_reports${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      {
+        status: false,
+        summary: {
+          total_records: 0,
+          total_impressions: 0,
+          total_paid_events: 0,
+          total_rewards: 0,
+          total_revenue: '0.000000',
+          currency: 'USD'
+        },
+        reports: []
+      }
+    );
+  },
+
+  /**
+   * SkilTrix AI Knowledge Base Admin APIs
+   */
+  async getAiCrawlStatus() {
+    return fetchWithFallback<any>('/api/ai/admin/crawl-status/', { method: 'GET' }, { status: false });
+  },
+
+  async startAiCrawl(payload: { mode?: string; crawl_web?: boolean; sync_local?: boolean; base_url?: string }) {
+    return fetchWithFallback<any>(
+      '/api/ai/admin/start-crawl/',
+      { method: 'POST', body: JSON.stringify(payload), timeoutMs: 60000 },
+      { status: false }
+    );
+  },
+
+  async reindexAiKnowledge(payload?: { force_reindex?: boolean }) {
+    return fetchWithFallback<any>(
+      '/api/ai/admin/reindex/',
+      { method: 'POST', body: JSON.stringify(payload || {}), timeoutMs: 60000 },
+      { status: false }
+    );
+  },
+
+  async getAiIndexedPages(params?: { q?: string; status?: string }) {
+    const query = new URLSearchParams();
+    if (params?.q) query.set('q', params.q);
+    if (params?.status) query.set('status', params.status);
+    const qs = query.toString();
+    return fetchWithFallback<any>(
+      `/api/ai/admin/indexed-pages/${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      { status: false, pages: [] }
+    );
+  },
+
+  async getAiPageDetail(pageId: string) {
+    return fetchWithFallback<any>(`/api/ai/admin/indexed-pages/${pageId}/`, { method: 'GET' }, { status: false });
+  },
+
+  async deleteAiPage(pageId: string) {
+    return fetchWithFallback<any>(`/api/ai/admin/indexed-pages/${pageId}/`, { method: 'DELETE' }, { status: false });
+  },
+
+  async getAiArticles(params?: { q?: string; category?: string; language?: string; status?: string; published?: string }) {
+    const query = new URLSearchParams();
+    if (params?.q) query.set('q', params.q);
+    if (params?.category) query.set('category', params.category);
+    if (params?.language) query.set('language', params.language);
+    if (params?.status) query.set('status', params.status);
+    if (params?.published) query.set('published', params.published);
+    const qs = query.toString();
+    return fetchWithFallback<any>(`/api/ai/admin/articles/${qs ? `?${qs}` : ''}`, { method: 'GET' }, { status: false, articles: [] });
+  },
+
+  async createAiArticle(payload: Record<string, any> | FormData) {
+    const isForm = payload instanceof FormData;
+    return fetchWithFallback<any>(
+      '/api/ai/admin/articles/',
+      { method: 'POST', body: isForm ? payload : JSON.stringify(payload), timeoutMs: 60000 },
+      { status: false }
+    );
+  },
+
+  async updateAiArticle(articleId: string, payload: Record<string, any>) {
+    return fetchWithFallback<any>(
+      `/api/ai/admin/articles/${articleId}/`,
+      { method: 'PATCH', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async deleteAiArticle(articleId: string) {
+    return fetchWithFallback<any>(`/api/ai/admin/articles/${articleId}/`, { method: 'DELETE' }, { status: false });
+  },
+
+  async trainAiArticle(articleId: string) {
+    return fetchWithFallback<any>(`/api/ai/admin/articles/${articleId}/train/`, { method: 'POST', timeoutMs: 60000 }, { status: false });
+  },
+
+  async trainPendingAiArticles() {
+    return fetchWithFallback<any>('/api/ai/admin/train-pending/', { method: 'POST', timeoutMs: 60000 }, { status: false });
+  },
+
+  async getAiQAs(params?: { q?: string; category?: string; language?: string; verified?: string }) {
+    const query = new URLSearchParams();
+    if (params?.q) query.set('q', params.q);
+    if (params?.category) query.set('category', params.category);
+    if (params?.language) query.set('language', params.language);
+    if (params?.verified) query.set('verified', params.verified);
+    const qs = query.toString();
+    return fetchWithFallback<any>(`/api/ai/admin/qas/${qs ? `?${qs}` : ''}`, { method: 'GET' }, { status: false, qas: [] });
+  },
+
+  async createAiQA(payload: Record<string, any>) {
+    return fetchWithFallback<any>('/api/ai/admin/qas/', { method: 'POST', body: JSON.stringify(payload) }, { status: false });
+  },
+
+  async updateAiQA(qaId: string, payload: Record<string, any>) {
+    return fetchWithFallback<any>(`/api/ai/admin/qas/${qaId}/`, { method: 'PATCH', body: JSON.stringify(payload) }, { status: false });
+  },
+
+  async deleteAiQA(qaId: string) {
+    return fetchWithFallback<any>(`/api/ai/admin/qas/${qaId}/`, { method: 'DELETE' }, { status: false });
+  },
+
+  async getAiTrainingJobs(statusFilter?: string) {
+    const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
+    return fetchWithFallback<any>(`/api/ai/admin/training-jobs/${qs}`, { method: 'GET' }, { status: false, jobs: [] });
+  },
+
+  async getAiVersionHistory() {
+    return fetchWithFallback<any>('/api/ai/admin/version-history/', { method: 'GET' }, { status: false, history: [] });
+  },
+
+  async getAiUnansweredQuestions(params?: { status?: string; q?: string }) {
+    const query = new URLSearchParams();
+    if (params?.status) query.set('status', params.status);
+    if (params?.q) query.set('q', params.q);
+    const qs = query.toString();
+    return fetchWithFallback<any>(
+      `/api/ai/admin/unanswered/${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      { status: false, questions: [], counts: { pending: 0, resolved: 0, ignored: 0 } }
+    );
+  },
+
+  async resolveAiUnansweredQuestion(recordId: string, payload: Record<string, any>) {
+    return fetchWithFallback<any>(
+      `/api/ai/admin/unanswered/${recordId}/resolve/`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      { status: false }
+    );
+  },
+
+  async retestAiUnansweredQuestion(recordId: string) {
+    return fetchWithFallback<any>(
+      `/api/ai/admin/unanswered/${recordId}/retest/`,
+      { method: 'POST', body: JSON.stringify({}) },
+      { status: false }
+    );
+  },
+
+  async testAiPlayground(payload: { question: string; category?: string; programming_language?: string }) {
+    return fetchWithFallback<any>(
+      '/api/ai/admin/playground/test/',
+      { method: 'POST', body: JSON.stringify(payload), timeoutMs: 30000 },
+      { status: false }
+    );
+  },
+
+  async getAiAnalytics(params?: { days?: number; category?: string; language?: string }) {
+    const query = new URLSearchParams();
+    if (params?.days) query.set('days', String(params.days));
+    if (params?.category) query.set('category', params.category);
+    if (params?.language) query.set('language', params.language);
+    const qs = query.toString();
+    return fetchWithFallback<any>(
+      `/api/ai/admin/analytics/${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      { status: false }
+    );
+  },
+
+  /**
+   * SkilTrix Learning Ecosystem (Technologies, Learning Paths, Projects, Course Meta)
+   */
+  async getEcoTechnologies() {
+    return fetchWithFallback<any>('/apps/skiltrix/api/ecosystem/technologies/', { method: 'GET' }, { status: false, technologies: [] });
+  },
+  async createEcoTechnology(payload: Record<string, any>) {
+    return fetchWithFallback<any>('/apps/skiltrix/api/ecosystem/technologies/', { method: 'POST', body: JSON.stringify(payload) }, { status: false });
+  },
+  async updateEcoTechnology(techId: string, payload: Record<string, any>) {
+    return fetchWithFallback<any>(`/apps/skiltrix/api/ecosystem/technologies/${techId}/`, { method: 'PATCH', body: JSON.stringify(payload) }, { status: false });
+  },
+  async deleteEcoTechnology(techId: string) {
+    return fetchWithFallback<any>(`/apps/skiltrix/api/ecosystem/technologies/${techId}/`, { method: 'DELETE' }, { status: false });
+  },
+
+  async getEcoLearningPaths() {
+    return fetchWithFallback<any>('/apps/skiltrix/api/ecosystem/learning-paths/', { method: 'GET' }, { status: false, learning_paths: [] });
+  },
+  async createEcoLearningPath(payload: Record<string, any>) {
+    return fetchWithFallback<any>('/apps/skiltrix/api/ecosystem/learning-paths/', { method: 'POST', body: JSON.stringify(payload) }, { status: false });
+  },
+  async updateEcoLearningPath(pathKey: string, payload: Record<string, any>) {
+    return fetchWithFallback<any>(`/apps/skiltrix/api/ecosystem/learning-paths/${pathKey}/`, { method: 'PATCH', body: JSON.stringify(payload) }, { status: false });
+  },
+  async deleteEcoLearningPath(pathKey: string) {
+    return fetchWithFallback<any>(`/apps/skiltrix/api/ecosystem/learning-paths/${pathKey}/`, { method: 'DELETE' }, { status: false });
+  },
+
+  async getEcoProjects() {
+    return fetchWithFallback<any>('/apps/skiltrix/api/ecosystem/projects/', { method: 'GET' }, { status: false, projects: [] });
+  },
+  async createEcoProject(payload: Record<string, any>) {
+    return fetchWithFallback<any>('/apps/skiltrix/api/ecosystem/projects/', { method: 'POST', body: JSON.stringify(payload) }, { status: false });
+  },
+  async updateEcoProject(projectKey: string, payload: Record<string, any>) {
+    return fetchWithFallback<any>(`/apps/skiltrix/api/ecosystem/projects/${projectKey}/`, { method: 'PATCH', body: JSON.stringify(payload) }, { status: false });
+  },
+  async deleteEcoProject(projectKey: string) {
+    return fetchWithFallback<any>(`/apps/skiltrix/api/ecosystem/projects/${projectKey}/`, { method: 'DELETE' }, { status: false });
+  },
+  async moveCmsPageToProjects(
+    pageId: string,
+    options?: {
+      page_type?: 'theory' | 'project' | 'both';
+      project_id?: string;
+      category?: string;
+      difficulty?: string;
+      tech_ids?: string[];
+      path_ids?: string[];
+    }
+  ) {
+    return fetchWithFallback<any>(
+      '/apps/skiltrix/api/ecosystem/projects/from-cms-page/',
+      { method: 'POST', body: JSON.stringify({ page_id: pageId, ...(options || {}) }) },
+      { status: false }
+    );
+  },
+
+  async getEcoCourseMeta(courseId: string) {
+    return fetchWithFallback<any>(`/apps/skiltrix/api/ecosystem/courses/${courseId}/`, { method: 'GET' }, { status: false });
+  },
+  async updateEcoCourseMeta(courseId: string, payload: Record<string, any>) {
+    return fetchWithFallback<any>(`/apps/skiltrix/api/ecosystem/courses/${courseId}/`, { method: 'PATCH', body: JSON.stringify(payload) }, { status: false });
   },
 
   /**
@@ -834,18 +1147,26 @@ export const api = {
     if (Array.isArray(result) && result.length > 0) {
       return result.map(i => ({
         internship_id: i.internship_id || String(i.id),
-        name: i.name || 'Software Engineering Internship',
-        company_id: i.company?.company_id || i.company_id || 'COMP_01',
+        name: i.name || 'Software Engineering Role',
+        company_id: i.company?.company_id || i.company_id || '',
+        company_name: i.company_name || i.company?.name || 'Partner Company',
+        company_image: i.company_image_url || i.company_image || (i.company?.image ? getStImageUrl(i.company.image) : ''),
         company: {
-          name: i.company?.name || 'Ascentracore Solutions',
-          image: i.company?.image ? getStImageUrl(i.company.image) : getStImageUrl('st/images/company-default.webp')
+          name: i.company_name || i.company?.name || 'Partner Company',
+          image: i.company_image_url || (i.company?.image ? getStImageUrl(i.company.image) : getStImageUrl('st/images/company-default.webp'))
         },
         type: (i.type || 'remote') as 'remote' | 'offline' | 'hybrid',
+        role_type: i.role_type || 'internship',
+        eligibility: i.eligibility || '',
         paid: i.is_paid ? 1 : 0,
         price: i.price || 0,
+        salary_package: i.salary_package || '',
+        skills: Array.isArray(i.skills) ? i.skills : [],
         location: i.location || 'Remote',
         apply_link: i.apply_link || '#',
-        description: i.description || 'Full-stack engineering role',
+        description: i.description || '',
+        basic_qualities: i.basic_qualities || '',
+        preferred_qualities: i.preferred_qualities || '',
         deadline: i.deadline || '2026-12-31',
         status: (i.status || 'active') as 'active' | 'inactive',
         created_at: i.created_at ? i.created_at.split('T')[0] : '2026-10-01'
@@ -857,13 +1178,21 @@ export const api = {
   async createInternship(data: any): Promise<Internship> {
     const payload = {
       name: data.name,
-      company_id: data.company_id,
+      company_id: data.company_id || null,
+      company_name: data.company_name || data.company?.name || '',
+      company_image: data.company_image || '',
       type: data.type || 'remote',
+      role_type: data.role_type || 'internship',
+      eligibility: data.eligibility || '',
       is_paid: Boolean(data.paid),
-      price: data.paid ? Number(data.price || 0) : 0,
+      price: Number(data.price || 0),
+      salary_package: data.salary_package || '',
+      skills: Array.isArray(data.skills) ? data.skills : [],
       location: data.location || 'Remote',
       apply_link: data.apply_link || '#',
       description: data.description || '',
+      basic_qualities: data.basic_qualities || '',
+      preferred_qualities: data.preferred_qualities || '',
       deadline: data.deadline || '2026-12-31',
       status: data.status || 'active'
     };
@@ -882,16 +1211,24 @@ export const api = {
         internship_id: res.internship_id,
         name: res.name,
         company_id: res.company?.company_id || data.company_id,
+        company_name: res.company_name || res.company?.name || data.company_name || 'Partner Company',
+        company_image: res.company_image_url || res.company_image || data.company_image || '',
         company: {
-          name: res.company?.name || data.company?.name || 'Partner Company',
-          image: res.company?.image || data.company?.image || '/as_logo.webp'
+          name: res.company_name || res.company?.name || data.company?.name || 'Partner Company',
+          image: res.company_image_url || res.company?.image || data.company?.image || '/as_logo.webp'
         },
         type: res.type,
+        role_type: res.role_type || data.role_type || 'internship',
+        eligibility: res.eligibility ?? data.eligibility ?? '',
         paid: res.is_paid ? 1 : 0,
         price: res.price,
+        salary_package: res.salary_package ?? data.salary_package ?? '',
+        skills: Array.isArray(res.skills) ? res.skills : (data.skills || []),
         location: res.location,
         apply_link: res.apply_link,
         description: res.description,
+        basic_qualities: res.basic_qualities ?? data.basic_qualities ?? '',
+        preferred_qualities: res.preferred_qualities ?? data.preferred_qualities ?? '',
         deadline: res.deadline,
         status: res.status,
         created_at: res.created_at ? res.created_at.split('T')[0] : new Date().toISOString().split('T')[0]
@@ -902,13 +1239,21 @@ export const api = {
       internship_id: `intern_${Date.now()}`,
       name: data.name,
       company_id: data.company_id,
+      company_name: data.company_name || data.company?.name || 'Partner Company',
+      company_image: data.company_image || '',
       company: data.company || { name: 'Partner Company', image: '/as_logo.webp' },
       type: data.type,
+      role_type: data.role_type || 'internship',
+      eligibility: data.eligibility || '',
       paid: data.paid,
       price: data.price,
+      salary_package: data.salary_package || '',
+      skills: Array.isArray(data.skills) ? data.skills : [],
       location: data.location,
       apply_link: data.apply_link,
       description: data.description,
+      basic_qualities: data.basic_qualities || '',
+      preferred_qualities: data.preferred_qualities || '',
       deadline: data.deadline,
       status: 'active',
       created_at: new Date().toISOString().split('T')[0]

@@ -37,7 +37,8 @@ import {
   MapPin,
   Layers,
   Navigation,
-  Calendar
+  Calendar,
+  DollarSign
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -284,6 +285,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
               <span className="sidebar_icons_name">SFS Logs</span>
             </NavLink>
           </li>
+          <li>
+            <NavLink to="/sfs/earnings" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <DollarSign size={18} />
+              <span className="sidebar_icons_name">SFS Earnings</span>
+            </NavLink>
+          </li>
         </ul>
 
         {isAuthenticated && (
@@ -331,7 +338,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
           <li>
             <NavLink to="/skiltrix/internships" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
               <Briefcase size={18} />
-              <span className="sidebar_icons_name">Internships</span>
+              <span className="sidebar_icons_name">Jobs &amp; Internships</span>
             </NavLink>
           </li>
           <li>
@@ -374,6 +381,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ collapsed, onCloseMobile }) =>
             <NavLink to="/skiltrix/submissions" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
               <FileCheck size={18} />
               <span className="sidebar_icons_name">Submissions</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/skiltrix/ai-knowledge" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Database size={18} />
+              <span className="sidebar_icons_name">AI Knowledge Base</span>
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/skiltrix/ecosystem" className={({ isActive }) => `sidebar_item ${isActive ? 'active' : ''}`} onClick={handleItemClick}>
+              <Database size={18} />
+              <span className="sidebar_icons_name">Ecosystem &amp; Projects</span>
             </NavLink>
           </li>
           <li>

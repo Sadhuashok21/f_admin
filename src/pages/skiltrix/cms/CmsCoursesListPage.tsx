@@ -197,7 +197,25 @@ export const CmsCoursesListPage: React.FC = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            onClick={() => navigate('/skiltrix/ecosystem')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              padding: '0.6rem 1.1rem',
+              backgroundColor: 'var(--bg-secondary, #1e293b)',
+              color: 'var(--text-main, #f1f5f9)',
+              border: '1px solid var(--border-color, #334155)',
+              borderRadius: '8px',
+              cursor: 'pointer',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+            }}
+          >
+            <span>Projects &amp; Ecosystem</span>
+          </button>
           <button
             onClick={() => navigate('/skiltrix/cms/pages/create')}
             style={{
@@ -826,7 +844,7 @@ export const CmsCoursesListPage: React.FC = () => {
                   <option value="">— Theory Pages Only (No Linked Video Course) —</option>
                   {videoCourses.map((vc: any) => (
                     <option key={vc.course_id} value={vc.course_id}>
-                      {vc.name} ({vc.course_id})
+                      {vc.name} — {vc.paid ? `Paid ₹${vc.price}` : 'Free'} ({vc.course_id})
                     </option>
                   ))}
                 </select>

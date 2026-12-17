@@ -14,13 +14,21 @@ export const SkiltrixInternshipsPage: React.FC = () => {
   // Form states
   const [name, setName] = useState('');
   const [companyId, setCompanyId] = useState('');
+  const [companyName, setCompanyName] = useState('');
+  const [companyImage, setCompanyImage] = useState('');
+  const [roleType, setRoleType] = useState<'internship' | 'fresher' | 'full_time'>('internship');
+  const [eligibility, setEligibility] = useState('Degree Students');
   const [type, setType] = useState<'remote' | 'offline' | 'hybrid'>('remote');
-  const [paid, setPaid] = useState<0 | 1>(0);
+  const [paid, setPaid] = useState<0 | 1>(1);
   const [price, setPrice] = useState<number | undefined>(undefined);
+  const [salaryPackage, setSalaryPackage] = useState('');
+  const [skillsText, setSkillsText] = useState('');
   const [location, setLocation] = useState('');
   const [applyLink, setApplyLink] = useState('');
   const [deadline, setDeadline] = useState('');
   const [description, setDescription] = useState('');
+  const [basicQualities, setBasicQualities] = useState('');
+  const [preferredQualities, setPreferredQualities] = useState('');
   const [status, setStatus] = useState<'active' | 'inactive'>('active');
 
   const fetchData = async () => {
@@ -68,28 +76,44 @@ export const SkiltrixInternshipsPage: React.FC = () => {
     setEditingId(null);
     setName('');
     setCompanyId(companies[0]?.company_id || '');
+    setCompanyName(companies[0]?.name || '');
+    setCompanyImage(companies[0]?.image || '');
+    setRoleType('internship');
+    setEligibility('Degree Students');
     setType('remote');
-    setPaid(0);
+    setPaid(1);
     setPrice(undefined);
+    setSalaryPackage('');
+    setSkillsText('');
     setLocation('');
     setApplyLink('');
     setDeadline('');
     setDescription('');
+    setBasicQualities('');
+    setPreferredQualities('');
     setStatus('active');
     setIsModalOpen(true);
   };
 
-  const openEditModal = (intern: Internship) => {
+  const openEditModal = (intern: any) => {
     setEditingId(intern.internship_id);
     setName(intern.name || '');
     setCompanyId(intern.company_id || (intern.company as any)?.company_id || companies[0]?.company_id || '');
+    setCompanyName(intern.company_name || (intern.company as any)?.name || '');
+    setCompanyImage(intern.company_image || (intern.company as any)?.image || '');
+    setRoleType(intern.role_type || 'internship');
+    setEligibility(intern.eligibility || '');
     setType((intern.type as 'remote' | 'offline' | 'hybrid') || 'remote');
     setPaid(intern.paid === 1 ? 1 : 0);
     setPrice(intern.price);
+    setSalaryPackage(intern.salary_package || '');
+    setSkillsText(Array.isArray(intern.skills) ? intern.skills.join(', ') : '');
     setLocation(intern.location || '');
     setApplyLink(intern.apply_link || '');
     setDeadline(intern.deadline || '');
     setDescription(intern.description || '');
+    setBasicQualities(intern.basic_qualities || '');
+    setPreferredQualities(intern.preferred_qualities || '');
     setStatus(intern.status === 'inactive' ? 'inactive' : 'active');
     setIsModalOpen(true);
   };
@@ -102,17 +126,26 @@ export const SkiltrixInternshipsPage: React.FC = () => {
       image: '/as_logo.webp'
     };
 
+    const skillsArr = skillsText.split(',').map(s => s.trim()).filter(Boolean);
     try {
       if (editingId) {
         await api.updateInternship(editingId, {
           name,
-          company_id: companyId,
+          company_id: companyId || null,
+          company_name: companyName || selectedComp.name,
+          company_image: companyImage,
           is_paid: paid,
           type,
-          price: paid === 1 ? Number(price) : undefined,
+          role_type: roleType,
+          eligibility,
+          price: Number(price || 0),
+          salary_package: salaryPackage,
+          skills: skillsArr,
           location,
           apply_link: applyLink,
           description,
+          basic_qualities: basicQualities,
+          preferred_qualities: preferredQualities,
           deadline,
           status
         } as any);
@@ -120,14 +153,22 @@ export const SkiltrixInternshipsPage: React.FC = () => {
       } else {
         const created = await api.createInternship({
           name,
-          company_id: companyId,
+          company_id: companyId || null,
+          company_name: companyName || selectedComp.name,
+          company_image: companyImage,
           company: selectedComp,
           type,
+          role_type: roleType,
+          eligibility,
           paid,
-          price: paid === 1 ? Number(price) : undefined,
+          price: Number(price || 0),
+          salary_package: salaryPackage,
+          skills: skillsArr,
           location,
           apply_link: applyLink,
           description,
+          basic_qualities: basicQualities,
+          preferred_qualities: preferredQualities,
           deadline,
           status: 'active'
         });
@@ -152,8 +193,8 @@ export const SkiltrixInternshipsPage: React.FC = () => {
     <div>
       <div className="page-header">
         <div>
-          <h1 className="page-title">Internships</h1>
-          <p className="page-subtitle">Manage company career openings, stipend tiers, and application links</p>
+          <h1 className="page-title">Jobs &amp; Internships</h1>
+          <p className="page-subtitle">Manage job &amp; internship openings, salary/package tiers, skills, basic/preferred qualities, and apply links</p>
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
           <button className="btn btn-secondary btn-sm" onClick={fetchData} disabled={loading}>
@@ -162,7 +203,7 @@ export const SkiltrixInternshipsPage: React.FC = () => {
           </button>
           <button className="btn btn-primary btn-sm" onClick={openCreateModal}>
             <Plus size={16} />
-            <span>Add Internship</span>
+            <span>Add Job / Internship</span>
           </button>
         </div>
       </div>
@@ -233,12 +274,16 @@ export const SkiltrixInternshipsPage: React.FC = () => {
                     </td>
 
                     <td>
-                      {intern.paid === 1 ? (
+                      {intern.salary_package ? (
                         <span style={{ color: 'var(--success)', fontWeight: 700 }}>
-                          Paid • ₹{intern.price?.toLocaleString()}
+                          {intern.salary_package}
+                        </span>
+                      ) : intern.paid === 1 ? (
+                        <span style={{ color: 'var(--success)', fontWeight: 700 }}>
+                          {intern.price && intern.price > 0 ? `Paid • ₹${intern.price.toLocaleString()}` : 'Paid Stipend'}
                         </span>
                       ) : (
-                        <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Free</span>
+                        <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Unpaid / Training</span>
                       )}
                     </td>
 
@@ -304,36 +349,75 @@ export const SkiltrixInternshipsPage: React.FC = () => {
           setIsModalOpen(false);
           setEditingId(null);
         }}
-        title={editingId ? 'Edit Internship' : 'Upload New Internship'}
+        title={editingId ? 'Edit Job / Internship' : 'Add Job / Internship'}
       >
         <form onSubmit={handleSaveInternship}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="intern_name">
-              Internship Name <span className="star">*</span>
-            </label>
-            <input
-              type="text"
-              id="intern_name"
-              className="form-input"
-              placeholder="e.g. Full Stack React & Node Intern"
-              value={name}
-              onChange={e => setName(e.target.value)}
-              required
-            />
+          <div className="form-row-2col">
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_name">
+                Job / Role Title <span className="star">*</span>
+              </label>
+              <input
+                type="text"
+                id="intern_name"
+                className="form-input"
+                placeholder="e.g. Full Stack React & Django Developer"
+                value={name}
+                onChange={e => setName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_role_type">
+                Role Category <span className="star">*</span>
+              </label>
+              <select
+                id="intern_role_type"
+                className="form-select"
+                value={roleType}
+                onChange={e => setRoleType(e.target.value as 'internship' | 'fresher' | 'full_time')}
+                required
+              >
+                <option value="internship">Interns</option>
+                <option value="fresher">Fresher</option>
+                <option value="full_time">Full-Time Job</option>
+              </select>
+            </div>
           </div>
 
           <div className="form-row-2col">
             <div className="form-group">
+              <label className="form-label" htmlFor="intern_company_name">
+                Company Name <span className="star">*</span>
+              </label>
+              <input
+                type="text"
+                id="intern_company_name"
+                className="form-input"
+                placeholder="e.g. Ascentracore Solutions"
+                value={companyName}
+                onChange={e => setCompanyName(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group">
               <label className="form-label" htmlFor="intern_company">
-                Company <span className="star">*</span>
+                Partner Company (optional)
               </label>
               <select
                 id="intern_company"
                 className="form-select"
                 value={companyId}
-                onChange={e => setCompanyId(e.target.value)}
-                required
+                onChange={e => {
+                  setCompanyId(e.target.value);
+                  const found = companies.find(c => c.company_id === e.target.value);
+                  if (found && !companyName) setCompanyName(found.name);
+                  if (found && !companyImage) setCompanyImage(found.image || '');
+                }}
               >
+                <option value="">-- Select Partner Company --</option>
                 {companies.map(c => (
                   <option key={c.company_id} value={c.company_id}>
                     {c.name}
@@ -341,7 +425,48 @@ export const SkiltrixInternshipsPage: React.FC = () => {
                 ))}
               </select>
             </div>
+          </div>
 
+          <div className="form-row-2col">
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_company_image">
+                Company Logo Image URL (optional)
+              </label>
+              <input
+                type="url"
+                id="intern_company_image"
+                className="form-input"
+                placeholder="https://.../company-logo.png"
+                value={companyImage}
+                onChange={e => setCompanyImage(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_eligibility">
+                Eligibility / Experience Level
+              </label>
+              <input
+                type="text"
+                id="intern_eligibility"
+                list="eligibility_presets"
+                className="form-input"
+                placeholder="e.g. Degree Students, Freshers, 0-2 Years Exp"
+                value={eligibility}
+                onChange={e => setEligibility(e.target.value)}
+              />
+              <datalist id="eligibility_presets">
+                <option value="Degree Students" />
+                <option value="Freshers" />
+                <option value="0-1 Years Experience" />
+                <option value="1-3 Years Experience" />
+                <option value="3+ Years Experience" />
+                <option value="Any Graduate" />
+              </datalist>
+            </div>
+          </div>
+
+          <div className="form-row-2col">
             <div className="form-group">
               <label className="form-label" htmlFor="intern_type">
                 Work Type <span className="star">*</span>
@@ -358,9 +483,7 @@ export const SkiltrixInternshipsPage: React.FC = () => {
                 <option value="hybrid">Hybrid</option>
               </select>
             </div>
-          </div>
 
-          <div className="form-row-2col">
             <div className="form-group">
               <label className="form-label" htmlFor="intern_paid">
                 Compensation Tier <span className="star">*</span>
@@ -372,27 +495,54 @@ export const SkiltrixInternshipsPage: React.FC = () => {
                 onChange={e => setPaid(Number(e.target.value) as 0 | 1)}
                 required
               >
-                <option value={0}>Free Training (Unpaid)</option>
-                <option value={1}>Paid Stipend</option>
+                <option value={1}>Paid Salary / Stipend</option>
+                <option value={0}>Unpaid / Training</option>
               </select>
             </div>
+          </div>
 
-            {paid === 1 && (
-              <div className="form-group">
-                <label className="form-label" htmlFor="intern_price">
-                  Stipend Amount (₹) <span className="star">*</span>
-                </label>
-                <input
-                  type="number"
-                  id="intern_price"
-                  className="form-input"
-                  placeholder="e.g. 15000"
-                  value={price || ''}
-                  onChange={e => setPrice(Number(e.target.value))}
-                  required
-                />
-              </div>
-            )}
+          <div className="form-row-2col">
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_salary_pkg">
+                Package / Salary Display
+              </label>
+              <input
+                type="text"
+                id="intern_salary_pkg"
+                className="form-input"
+                placeholder="e.g. ₹25,000/mo or 6 LPA"
+                value={salaryPackage}
+                onChange={e => setSalaryPackage(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_price">
+                Monthly Salary Numeric (₹ for filters)
+              </label>
+              <input
+                type="number"
+                id="intern_price"
+                className="form-input"
+                placeholder="e.g. 25000, 35000, 100000"
+                value={price ?? ''}
+                onChange={e => setPrice(e.target.value ? Number(e.target.value) : undefined)}
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="intern_skills">
+              Required Skills (comma-separated)
+            </label>
+            <input
+              type="text"
+              id="intern_skills"
+              className="form-input"
+              placeholder="e.g. Python, Django, React, SQL"
+              value={skillsText}
+              onChange={e => setSkillsText(e.target.value)}
+            />
           </div>
 
           <div className="form-row-2col">
@@ -413,7 +563,7 @@ export const SkiltrixInternshipsPage: React.FC = () => {
 
             <div className="form-group">
               <label className="form-label" htmlFor="intern_deadline">
-                Application Deadline <span className="star">*</span>
+                Application Deadline
               </label>
               <input
                 type="date"
@@ -421,7 +571,6 @@ export const SkiltrixInternshipsPage: React.FC = () => {
                 className="form-input"
                 value={deadline}
                 onChange={e => setDeadline(e.target.value)}
-                required
               />
             </div>
           </div>
@@ -443,16 +592,44 @@ export const SkiltrixInternshipsPage: React.FC = () => {
 
           <div className="form-group">
             <label className="form-label" htmlFor="intern_desc">
-              Job Description & Responsibilities <span className="star">*</span>
+              Job Description &amp; Responsibilities <span className="star">*</span>
             </label>
             <textarea
               id="intern_desc"
               className="form-textarea"
-              placeholder="Detailed candidate requirements and projects..."
+              placeholder="Role overview, responsibilities, and team details..."
               value={description}
               onChange={e => setDescription(e.target.value)}
               required
             />
+          </div>
+
+          <div className="form-row-2col">
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_basic_q">
+                Basic Qualities (one per line)
+              </label>
+              <textarea
+                id="intern_basic_q"
+                className="form-textarea"
+                placeholder="e.g. Bachelor's in CS or equivalent&#10;Strong problem solving & DSA"
+                value={basicQualities}
+                onChange={e => setBasicQualities(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="intern_pref_q">
+                Preferred Qualities (one per line)
+              </label>
+              <textarea
+                id="intern_pref_q"
+                className="form-textarea"
+                placeholder="e.g. Experience with Django/React&#10;Open source contributions"
+                value={preferredQualities}
+                onChange={e => setPreferredQualities(e.target.value)}
+              />
+            </div>
           </div>
 
           {editingId && (
