@@ -20,6 +20,7 @@ import {
   Send
 } from 'lucide-react';
 import { cmsApi } from '../../../services/cmsApi';
+import { api } from '../../../services/api';
 import { CmsCourse, CmsPage } from '../../../types/cms';
 
 interface CmsPagesListPageProps {
@@ -693,6 +694,53 @@ export const CmsPagesListPage: React.FC<CmsPagesListPageProps> = ({
                             </a>
                           )}
 
+                          <button
+                            onClick={async () => {
+                              const res = await api.moveCmsPageToProjects(p.page_id);
+                              if (res?.status) {
+                                alert(`"${p.title}" is now listed in Projects (/projects) and hidden from the Course Syllabus.`);
+                                await fetchData();
+                              } else {
+                                alert(res?.error || 'Failed to move page to Projects.');
+                              }
+                            }}
+                            title="Add this CMS page to Projects Marketplace"
+                            style={{
+                              padding: '0.35rem 0.6rem',
+                              backgroundColor: (p as any).page_type === 'project' ? 'rgba(34, 197, 94, 0.14)' : 'rgba(59, 130, 246, 0.12)',
+                              color: (p as any).page_type === 'project' ? '#4ade80' : '#60a5fa',
+                              border: '1px solid rgba(59, 130, 246, 0.25)',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {(p as any).page_type === 'project' ? 'In Projects' : 'Move to Projects'}
+                          </button>
+                          <button
+                            onClick={async () => {
+                              const res = await cmsApi.duplicatePage(p.page_id);
+                              if (res?.status) {
+                                alert(`Duplicated "${p.title}" as a new independent draft page.`);
+                                await fetchData();
+                              }
+                            }}
+                            title="Duplicate as independent draft page"
+                            style={{
+                              padding: '0.35rem 0.55rem',
+                              backgroundColor: 'rgba(148, 163, 184, 0.12)',
+                              color: '#cbd5e1',
+                              border: '1px solid rgba(148, 163, 184, 0.25)',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                            }}
+                          >
+                            Duplicate
+                          </button>
                           <button
                             onClick={() => handleDelete(p.page_id, p.title)}
                             title="Delete Page"

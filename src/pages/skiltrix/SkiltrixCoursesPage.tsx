@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Upload, RefreshCw, Loader2, Edit, X } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Plus, Trash2, Upload, RefreshCw, Loader2, Edit, X, GitBranch } from 'lucide-react';
 import { api } from '../../services/api';
 import { Course } from '../../types';
 import { getStImageUrl } from '../../utils/cdn';
 import { Modal } from '../../components/common/Modal';
 
 export const SkiltrixCoursesPage: React.FC = () => {
+  const navigate = useNavigate();
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -222,7 +224,11 @@ export const SkiltrixCoursesPage: React.FC = () => {
           <h1 className="page-title">Course Catalog</h1>
           <p className="page-subtitle">Interactive technical curriculums, video lectures, and certificate tracks</p>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button className="btn btn-secondary btn-sm" onClick={() => navigate('/skiltrix/ecosystem')}>
+            <GitBranch size={14} />
+            <span>Ecosystem &amp; Projects</span>
+          </button>
           <button className="btn btn-secondary btn-sm" onClick={fetchCourses} disabled={loading}>
             <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
             <span>Refresh</span>
@@ -330,6 +336,13 @@ export const SkiltrixCoursesPage: React.FC = () => {
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'inline-flex', gap: '6px' }}>
+                        <button
+                          className="action-btn"
+                          onClick={() => navigate('/skiltrix/ecosystem')}
+                          title="Configure Technologies, Paths & Projects"
+                        >
+                          <GitBranch size={16} />
+                        </button>
                         <button
                           className="action-btn"
                           onClick={() => openEditModal(course)}

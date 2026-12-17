@@ -33,6 +33,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { cmsApi } from '../../../services/cmsApi';
+import { api } from '../../../services/api';
 import { CmsCourse, CmsPage } from '../../../types/cms';
 import { CKEditorWrapper } from '../../../components/cms/CKEditorWrapper';
 import { LivePreviewFrame } from '../../../components/cms/LivePreviewFrame';
@@ -78,6 +79,27 @@ export const CmsPageBuilderPage: React.FC = () => {
   // SEO states
   const [seoTitle, setSeoTitle] = useState<string>('');
   const [seoDescription, setSeoDescription] = useState<string>('');
+
+  // Ecosystem Placement & Relationships (Course / Projects / Both + Techs + Paths)
+  const [pageType, setPageType] = useState<'theory' | 'project' | 'both'>('theory');
+  const [ecoCategory, setEcoCategory] = useState<string>('Game Development');
+  const [ecoDifficulty, setEcoDifficulty] = useState<string>('intermediate');
+  const [ecoTechs, setEcoTechs] = useState<any[]>([]);
+  const [ecoPaths, setEcoPaths] = useState<any[]>([]);
+  const [selectedTechIds, setSelectedTechIds] = useState<string[]>([]);
+  const [selectedPathIds, setSelectedPathIds] = useState<string[]>([]);
+  const [ecoProjects, setEcoProjects] = useState<any[]>([]);
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('');
+  const [newTechName, setNewTechName] = useState<string>('');
+
+  // Multi-course Mapping ("Where Used") & Version History
+  const [pageUsage, setPageUsage] = useState<any[]>([]);
+  const [pageVersions, setPageVersions] = useState<any[]>([]);
+  const [attachCourseId, setAttachCourseId] = useState<string>('');
+  const [attachModules, setAttachModules] = useState<any[]>([]);
+  const [attachModuleId, setAttachModuleId] = useState<string>('');
+  const [newModuleTitle, setNewModuleTitle] = useState<string>('');
+  const [attachTitleOverride, setAttachTitleOverride] = useState<string>('');
 
   // UI state
   const [loading, setLoading] = useState(true);
@@ -135,6 +157,14 @@ export const CmsPageBuilderPage: React.FC = () => {
       })
       .catch((err) => console.error('Failed to load courses:', err));
 
+    Promise.all([api.getEcoTechnologies(), api.getEcoProjects()])
+      .then(([tRes, prRes]) => {
+        if (!mounted) return;
+        if (tRes?.status) setEcoTechs(tRes.technologies || []);
+        if (prRes?.status) setEcoProjects(prRes.projects || []);
+      })
+      .catch(() => {});
+
     if (pageId && pageId !== 'create') {
       cmsApi
         .getPageDetail(pageId)
@@ -161,6 +191,21 @@ export const CmsPageBuilderPage: React.FC = () => {
           setNextPageId(p.next_page_id || null);
           setSeoTitle(p.seo_title || '');
           setSeoDescription(p.seo_description || '');
+          setPageType(((p as any).page_type as 'theory' | 'project' | 'both') || 'theory');
+          const lp = (p as any).linked_project;
+          if (lp) {
+            if (lp.project_id) setSelectedProjectId(lp.project_id);
+            if (lp.category) setEcoCategory(lp.category);
+            if (lp.difficulty) setEcoDifficulty(lp.difficulty);
+            if (Array.isArray(lp.tech_ids)) setSelectedTechIds(lp.tech_ids);
+            if (Array.isArray(lp.path_ids)) setSelectedPathIds(lp.path_ids);
+          }
+          void cmsApi.getPageUsage(pageId).then((u) => {
+            if (mounted) setPageUsage(u.usage || []);
+          }).catch(() => {});
+          void cmsApi.getPageVersions(pageId).then((v) => {
+            if (mounted) setPageVersions(v || []);
+          }).catch(() => {});
         })
         .catch((err) => console.error('Failed to fetch page:', err))
         .finally(() => {
@@ -180,6 +225,18 @@ export const CmsPageBuilderPage: React.FC = () => {
       mounted = false;
     };
   }, [pageId]);
+
+  useEffect(() => {
+    if (!attachCourseId) {
+      setAttachModules([]);
+      setAttachModuleId('');
+      return;
+    }
+    void cmsApi.getCourseModules(attachCourseId).then((mods) => {
+      setAttachModules(mods || []);
+      setAttachModuleId(mods?.[0]?.module_id || '');
+    }).catch(() => {});
+  }, [attachCourseId]);
 
   // Load sibling pages for parent selection and navigation
   useEffect(() => {
@@ -395,12 +452,28 @@ export const CmsPageBuilderPage: React.FC = () => {
           page_order: pageOrder
         });
         await cmsApi.updatePageMetadata(created.page_id, metadataPayload);
+        await api.moveCmsPageToProjects(created.page_id, {
+          page_type: pageType,
+          project_id: selectedProjectId || undefined,
+          category: ecoCategory,
+          difficulty: ecoDifficulty,
+          tech_ids: selectedTechIds,
+          path_ids: selectedPathIds,
+        });
         setStatus('draft');
         setLastSaved(new Date().toLocaleTimeString());
         setSaveMessage('Draft page saved successfully!');
         navigate(`/skiltrix/cms/pages/${created.page_id}`, { replace: true });
       } else {
         await cmsApi.updatePageMetadata(pageId, metadataPayload);
+        await api.moveCmsPageToProjects(pageId, {
+          page_type: pageType,
+          project_id: selectedProjectId || undefined,
+          category: ecoCategory,
+          difficulty: ecoDifficulty,
+          tech_ids: selectedTechIds,
+          path_ids: selectedPathIds,
+        });
         setStatus('draft');
         setLastSaved(new Date().toLocaleTimeString());
         setSaveMessage('Draft page updated successfully!');
@@ -476,6 +549,14 @@ export const CmsPageBuilderPage: React.FC = () => {
       if (pubRes.slug) {
         setSlug(pubRes.slug);
       }
+      await api.moveCmsPageToProjects(activeId, {
+        page_type: pageType,
+        project_id: selectedProjectId || undefined,
+        category: ecoCategory,
+        difficulty: ecoDifficulty,
+        tech_ids: selectedTechIds,
+        path_ids: selectedPathIds,
+      });
       setStatus('published');
       setLastSaved(new Date().toLocaleTimeString());
       setSaveMessage(`Page compiled & published live to ${pubRes.url_path}!`);
@@ -597,9 +678,12 @@ export const CmsPageBuilderPage: React.FC = () => {
   return (
     <div className="blogger-editor-page">
       {/* ── Top Header Bar (Blogger Post Style) ────────────────────────────────── */}
-      <header className="blogger-top-header">
+      <header
+        className="blogger-top-header"
+        style={{ flexWrap: 'wrap', gap: '10px', height: 'auto', minHeight: '60px', padding: '10px 16px' }}
+      >
         {/* Left: Back & Title Input */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: '1 1 auto', minWidth: '320px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 240px', minWidth: '180px' }}>
           <button
             type="button"
             onClick={() => {
@@ -672,7 +756,7 @@ export const CmsPageBuilderPage: React.FC = () => {
         </div>
 
         {/* Right Actions: Theme, Inserter, Preview, Save, Publish, Settings */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: '1 1 auto', justifyContent: 'flex-end' }}>
           {/* Canvas Theme Switcher */}
           <button
             type="button"
@@ -1537,6 +1621,264 @@ export const CmsPageBuilderPage: React.FC = () => {
                 placeholder="Brief meta description for search engines..."
                 style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '12px' }}
               />
+            </div>
+
+            {/* Ecosystem Placement & Relationships */}
+            <div style={{ paddingTop: '12px', borderTop: '1px solid #1e293b', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Ecosystem &amp; Placement
+              </div>
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: '#94a3b8', marginBottom: '6px' }}>
+                  Where should this page appear?
+                </label>
+                <select
+                  value={pageType}
+                  onChange={(e) => setPageType(e.target.value as 'theory' | 'project' | 'both')}
+                  style={{ width: '100%', padding: '8px 10px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '12px' }}
+                >
+                  <option value="theory">Course Syllabus Only (Theory)</option>
+                  <option value="both">Both Places (Course + Projects)</option>
+                  <option value="project">Projects Marketplace Only</option>
+                </select>
+              </div>
+
+              {(pageType === 'project' || pageType === 'both') && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                    <input
+                      type="text"
+                      value={ecoCategory}
+                      onChange={(e) => setEcoCategory(e.target.value)}
+                      placeholder="Category (e.g. Game Development)"
+                      style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '12px' }}
+                    />
+                    <select
+                      value={ecoDifficulty}
+                      onChange={(e) => setEcoDifficulty(e.target.value)}
+                      style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '12px' }}
+                    >
+                      <option value="beginner">Beginner</option>
+                      <option value="intermediate">Intermediate</option>
+                      <option value="advanced">Advanced</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>
+                      Technologies (e.g., C#, XML, Physics)
+                    </label>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '6px' }}>
+                      {ecoTechs.map((t) => (
+                        <label key={t.tech_id} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11px', color: '#cbd5e1' }}>
+                          <input
+                            type="checkbox"
+                            checked={selectedTechIds.includes(t.tech_id)}
+                            onChange={() =>
+                              setSelectedTechIds((prev) =>
+                                prev.includes(t.tech_id) ? prev.filter((x) => x !== t.tech_id) : [...prev, t.tech_id]
+                              )
+                            }
+                          />
+                          {t.name}
+                        </label>
+                      ))}
+                    </div>
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                      <input
+                        type="text"
+                        value={newTechName}
+                        onChange={(e) => setNewTechName(e.target.value)}
+                        placeholder="+ Add tech (e.g. C#)"
+                        style={{ flex: 1, padding: '5px 8px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '11px' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const nm = newTechName.trim();
+                          if (!nm) return;
+                          const res = await api.createEcoTechnology({ name: nm, category: 'Language' });
+                          if (res?.status && res.technology) {
+                            setEcoTechs((prev) => [...prev, res.technology]);
+                            setSelectedTechIds((prev) => [...prev, res.technology.tech_id]);
+                            setNewTechName('');
+                          }
+                        }}
+                        style={{ padding: '5px 10px', borderRadius: '6px', background: '#2563eb', color: '#fff', border: 'none', fontSize: '11px', cursor: 'pointer' }}
+                      >
+                        Add
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginBottom: '4px' }}>
+                      Link to Created Project ({ecoProjects.length})
+                    </label>
+                    <select
+                      value={selectedProjectId}
+                      onChange={(e) => setSelectedProjectId(e.target.value)}
+                      style={{ width: '100%', padding: '7px 10px', borderRadius: '8px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '12px' }}
+                    >
+                      <option value="">+ Auto-create / Sync from this page</option>
+                      {ecoProjects.map((pr) => (
+                        <option key={pr.project_id} value={pr.project_id}>
+                          {pr.title} ({pr.category})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                </>
+              )}
+
+              {/* Multi-Course Page Mapping ("Where Used" & Attach to Courses/Modules) */}
+              {pageId && pageId !== 'create' && (
+                <div style={{ paddingTop: '10px', borderTop: '1px solid #1e293b', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: '#34d399', textTransform: 'uppercase' }}>
+                    Where This Page Is Used ({pageUsage.length})
+                  </div>
+                  {pageUsage.length === 0 ? (
+                    <div style={{ fontSize: '11px', color: '#64748b' }}>
+                      Currently only in its primary course ({currentCourse?.title || 'CMS'}). Attach below to reuse in other courses without duplicating!
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      {pageUsage.map((u) => (
+                        <div key={u.item_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', background: '#030712', padding: '5px 8px', borderRadius: '6px', border: '1px solid #1e293b' }}>
+                          <span style={{ color: '#e2e8f0' }}>
+                            {u.course_title} → <strong>{u.module_title}</strong>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await cmsApi.detachLearningItem(u.item_id);
+                              const refreshed = await cmsApi.getPageUsage(pageId);
+                              setPageUsage(refreshed.usage || []);
+                            }}
+                            style={{ background: 'transparent', border: 'none', color: '#f87171', fontSize: '11px', cursor: 'pointer' }}
+                          >
+                            Detach
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', marginTop: '4px' }}>
+                    Attach to Another Course / Module
+                  </div>
+                  <select
+                    value={attachCourseId}
+                    onChange={(e) => setAttachCourseId(e.target.value)}
+                    style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '12px' }}
+                  >
+                    <option value="">— Select Target Course —</option>
+                    {courses.map((c) => (
+                      <option key={c.course_id} value={c.course_id}>{c.title}</option>
+                    ))}
+                  </select>
+
+                  {attachCourseId && (
+                    <>
+                      <select
+                        value={attachModuleId}
+                        onChange={(e) => setAttachModuleId(e.target.value)}
+                        style={{ width: '100%', padding: '6px 8px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '12px' }}
+                      >
+                        <option value="">General (No Module)</option>
+                        {attachModules.map((m) => (
+                          <option key={m.module_id} value={m.module_id}>
+                            Module {m.sequence_number}: {m.title}
+                          </option>
+                        ))}
+                      </select>
+
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        <input
+                          type="text"
+                          value={newModuleTitle}
+                          onChange={(e) => setNewModuleTitle(e.target.value)}
+                          placeholder="+ New Module (e.g. Math & Physics)"
+                          style={{ flex: 1, padding: '5px 8px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '11px' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!newModuleTitle.trim()) return;
+                            const res = await cmsApi.createCourseModule(attachCourseId, { title: newModuleTitle.trim() });
+                            if (res?.status && res.module) {
+                              setAttachModules((prev) => [...prev, res.module]);
+                              setAttachModuleId(res.module.module_id);
+                              setNewModuleTitle('');
+                            }
+                          }}
+                          style={{ padding: '5px 8px', borderRadius: '6px', background: '#334155', color: '#fff', border: 'none', fontSize: '11px', cursor: 'pointer' }}
+                        >
+                          + Mod
+                        </button>
+                      </div>
+
+                      <input
+                        type="text"
+                        value={attachTitleOverride}
+                        onChange={(e) => setAttachTitleOverride(e.target.value)}
+                        placeholder="Optional display title override"
+                        style={{ width: '100%', padding: '5px 8px', borderRadius: '6px', background: '#030712', border: '1px solid #1e293b', color: '#f8fafc', fontSize: '11px' }}
+                      />
+
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await cmsApi.attachPageToCourse(pageId, {
+                            course_id: attachCourseId,
+                            module_id: attachModuleId || undefined,
+                            display_title_override: attachTitleOverride.trim() || undefined,
+                          });
+                          if (res?.status) {
+                            setAttachTitleOverride('');
+                            const refreshed = await cmsApi.getPageUsage(pageId);
+                            setPageUsage(refreshed.usage || []);
+                            setSaveMessage('Page attached to course module without duplication!');
+                            setTimeout(() => setSaveMessage(null), 3000);
+                          } else {
+                            alert(res?.message || 'Could not attach page.');
+                          }
+                        }}
+                        style={{ width: '100%', padding: '7px', borderRadius: '6px', background: '#059669', color: '#fff', border: 'none', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                      >
+                        Attach to Course (No Duplicate)
+                      </button>
+                    </>
+                  )}
+
+                  {pageVersions.length > 0 && (
+                    <div style={{ paddingTop: '8px', borderTop: '1px solid #1e293b' }}>
+                      <div style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', marginBottom: '4px' }}>
+                        Version History ({pageVersions.length})
+                      </div>
+                      <div style={{ maxHeight: '110px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                        {pageVersions.slice(0, 6).map((v) => (
+                          <div key={v.version_id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#cbd5e1' }}>
+                            <span>v{v.version_number} • {v.change_note}</span>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(`Restore version v${v.version_number}?`)) return;
+                                await cmsApi.rollbackPageVersion(pageId, v.version_id);
+                                window.location.reload();
+                              }}
+                              style={{ background: 'transparent', border: 'none', color: '#60a5fa', fontSize: '11px', cursor: 'pointer' }}
+                            >
+                              Restore
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </aside>

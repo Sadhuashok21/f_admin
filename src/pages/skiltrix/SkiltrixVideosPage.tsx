@@ -566,7 +566,7 @@ export const SkiltrixVideosPage: React.FC = () => {
             <option value="all">All Courses ({videos.length})</option>
             {courses.map(c => (
               <option key={c.course_id} value={c.course_id}>
-                {c.name}
+                {c.name} ({c.paid ? `Paid - ₹${c.price}` : 'Free'})
               </option>
             ))}
           </select>
@@ -845,7 +845,7 @@ export const SkiltrixVideosPage: React.FC = () => {
             >
               {courses.map(c => (
                 <option key={c.course_id} value={c.course_id}>
-                  {c.name}
+                  {c.name} ({c.paid ? `Paid - ₹${c.price}` : 'Free'})
                 </option>
               ))}
             </select>
@@ -994,7 +994,7 @@ export const SkiltrixVideosPage: React.FC = () => {
                 >
                   {courses.map(c => (
                     <option key={c.course_id} value={c.course_id}>
-                      {c.name}
+                      {c.name} ({c.paid ? `Paid - ₹${c.price}` : 'Free'})
                     </option>
                   ))}
                 </select>
